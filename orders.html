@@ -1,0 +1,587 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>全部订单记录 · 历史查询与导出</title>
+  <style>
+    :root {
+      --bg: #f3f5f8;
+      --card: #ffffff;
+      --text: #111827;
+      --muted: #6b7280;
+      --primary: #1d4ed8;
+      --border: #e5e7eb;
+      --success: #047857;
+      --success-soft: #ecfdf5;
+      --warn: #b45309;
+      --warn-soft: #fffbeb;
+      --danger: #b91c1c;
+      --danger-soft: #fef2f2;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding-bottom: 48px;
+    }
+    .auth-overlay {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+    }
+    .auth-card {
+      width: 100%;
+      max-width: 420px;
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 24px;
+      box-shadow: 0 10px 25px rgba(15, 23, 42, 0.06);
+    }
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      background: #fff;
+      border-bottom: 1px solid var(--border);
+      padding: 12px 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .topbar h1 { margin: 0; font-size: 18px; }
+    .topbar-meta { font-size: 12.5px; color: var(--muted); margin-top: 2px; }
+    .container { max-width: 1240px; margin: 16px auto 0; padding: 0 18px; }
+    .panel {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+      margin-bottom: 14px;
+    }
+    .form-group { margin-bottom: 10px; }
+    .form-group label { display: block; font-size: 12px; font-weight: 600; margin-bottom: 4px; color: #374151; }
+    .input, .select {
+      width: 100%;
+      padding: 8px 10px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      font-size: 13px;
+      background: #fff;
+    }
+    .input-sm { padding: 6px 8px; font-size: 12.5px; }
+    .btn {
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--text);
+      border-radius: 8px;
+      padding: 7px 12px;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+    }
+    .btn-primary { background: var(--primary); border-color: var(--primary); color: #fff; }
+    .btn-success { background: var(--success); border-color: var(--success); color: #fff; }
+    .btn-danger { color: var(--danger); border-color: #fecaca; background: var(--danger-soft); }
+    .btn-block { width: 100%; padding: 10px; font-size: 14px; }
+    .filter-bar {
+      display: grid;
+      grid-template-columns: 1.4fr 1fr 1fr 1fr 1fr auto auto;
+      gap: 8px;
+      align-items: end;
+      background: #f9fafb;
+      padding: 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+    }
+    @media (max-width: 1080px) {
+      .filter-bar { grid-template-columns: 1fr 1fr 1fr; }
+    }
+    @media (max-width: 680px) {
+      .filter-bar { grid-template-columns: 1fr; }
+    }
+    .order-item {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+      margin-bottom: 10px;
+      background: #fafafa;
+    }
+    .status-badge {
+      font-size: 11.5px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-weight: 700;
+      margin-left: 6px;
+    }
+    .st-assigned { background: #dbeafe; color: #1d4ed8; }
+    .st-progress { background: #fef3c7; color: #b45309; }
+    .st-done { background: #d1fae5; color: #047857; }
+    .pickup-pill {
+      font-size: 11.5px;
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-weight: 700;
+    }
+    .pickup-yes { background: var(--success-soft); color: var(--success); border: 1px solid #a7f3d0; }
+    .pickup-no { background: #f3f4f6; color: #4b5563; border: 1px solid #d1d5db; }
+    .time-editor-box {
+      margin-top: 8px;
+      padding-top: 8px;
+      border-top: 1px dashed #e5e7eb;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      gap: 12px;
+      font-size: 12px;
+    }
+    .pager-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 12px;
+      font-size: 12.5px;
+      color: var(--muted);
+    }
+    .error-text { color: var(--danger); font-size: 12.5px; margin-top: 8px; min-height: 18px; }
+    .toast {
+      position: fixed;
+      bottom: 18px;
+      right: 18px;
+      background: #111827;
+      color: #fff;
+      padding: 10px 16px;
+      border-radius: 10px;
+      font-size: 13px;
+      z-index: 90;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+    }
+    .toast.show { opacity: 1; }
+  </style>
+</head>
+<body>
+  <div class="auth-overlay" id="authScreen">
+    <div class="auth-card">
+      <h2 style="margin:0 0 6px;font-size:20px;font-weight:800;">订单记录查询 · 管理员登录</h2>
+      <p style="margin:0 0 14px;font-size:13px;color:var(--muted);line-height:1.5;">
+        请使用已启用的管理员账号登录以查询与导出全部历史订单。
+      </p>
+      <form id="loginForm">
+        <div class="form-group">
+          <label for="loginEmail">管理员邮箱</label>
+          <input class="input" type="email" id="loginEmail" required autocomplete="username" />
+        </div>
+        <div class="form-group">
+          <label for="loginPassword">登录密码</label>
+          <input class="input" type="password" id="loginPassword" required autocomplete="current-password" />
+        </div>
+        <button class="btn btn-primary btn-block" type="submit" id="loginBtn">登录并查看记录</button>
+        <div class="error-text" id="authError"></div>
+      </form>
+    </div>
+  </div>
+
+  <div id="mainShell" style="display:none;">
+    <header class="topbar">
+      <div>
+        <h1>全部订单记录</h1>
+        <div class="topbar-meta" id="metaText">已连接</div>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+        <span id="userBadge" style="font-size:12.5px;font-weight:600;"></span>
+        <a class="btn" href="./dispatcher.html">返回调度工作台</a>
+        <button class="btn" type="button" onclick="refreshOrders()">刷新记录</button>
+        <button class="btn" type="button" onclick="logout()">退出登录</button>
+      </div>
+    </header>
+
+    <div class="container">
+      <section class="panel">
+        <div class="filter-bar">
+          <div>
+            <label>关键词搜索</label>
+            <input class="input input-sm" id="kwInput" placeholder="线路名称 / 目的地 / 司机 / 车辆..." oninput="onFilterChange()" />
+          </div>
+          <div>
+            <label>订单状态</label>
+            <select class="select" style="padding:6px 8px;font-size:12.5px;" id="statusSelect" onchange="onFilterChange()">
+              <option value="ALL">全部状态</option>
+              <option value="ASSIGNED">已指派</option>
+              <option value="IN_PROGRESS">进行中</option>
+              <option value="COMPLETED">已完成</option>
+            </select>
+          </div>
+          <div>
+            <label>订单类型</label>
+            <select class="select" style="padding:6px 8px;font-size:12.5px;" id="typeSelect" onchange="onFilterChange()">
+              <option value="ALL">全部类型</option>
+              <option value="TEMP">临时订单</option>
+              <option value="REGULAR">常规订单</option>
+            </select>
+          </div>
+          <div>
+            <label>开始日期</label>
+            <input type="date" class="input input-sm" id="startDateInput" onchange="onFilterChange()" />
+          </div>
+          <div>
+            <label>结束日期</label>
+            <input type="date" class="input input-sm" id="endDateInput" onchange="onFilterChange()" />
+          </div>
+          <button class="btn btn-primary" type="button" onclick="runQuery()">查询</button>
+          <button class="btn btn-success" type="button" onclick="exportCsv()">导出 CSV</button>
+        </div>
+
+        <div style="display:flex;justify-content:space-between;align-items:center;margin:12px 0 8px;font-size:12.5px;color:var(--muted);">
+          <span id="summaryCount">共 0 条</span>
+          <span id="pageInfo">第 1 / 1 页</span>
+        </div>
+
+        <div id="ordersList"></div>
+
+        <div class="pager-bar">
+          <button class="btn" type="button" id="prevPageBtn" onclick="changePage(-1)">上一页</button>
+          <button class="btn" type="button" id="nextPageBtn" onclick="changePage(1)">下一页</button>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+  <script src="./firebase-config.js"></script>
+  <script>
+    const CFG_MOD = window.FleetDispatchConfig || {};
+    const DB_ROOT_PATH = CFG_MOD.DB_ROOT_PATH || 'fleetDispatchV4';
+    const DRIVER_AUTH_DOMAIN = CFG_MOD.DRIVER_AUTH_DOMAIN || 'driver.local';
+    const APP_NAME = 'fleet_v4_orders_app';
+    const PAGE_SIZE = 25;
+
+    let auth = null, db = null, dbRef = null;
+    let state = { admins: [], drivers: [], orders: [] };
+    let currentPage = 1;
+    let isSubscribed = false;
+    let toastTimer = null;
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    }
+    function escapeAttr(str) { return escapeHtml(str); }
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove('show'), 2200);
+    }
+    function formatDisplayTime(isoStr) {
+      if (!isoStr) return '-';
+      const d = new Date(isoStr);
+      return Number.isNaN(d.getTime()) ? String(isoStr) : d.toLocaleString('zh-CN');
+    }
+    function isoToLocalInputValue(isoStr) {
+      if (!isoStr) return '';
+      const d = new Date(isoStr);
+      if (Number.isNaN(d.getTime())) return '';
+      const p = n => String(n).padStart(2, '0');
+      return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
+    }
+    function localInputToIso(val) {
+      if (!val) return '';
+      const d = new Date(val);
+      return Number.isNaN(d.getTime()) ? '' : d.toISOString();
+    }
+
+    function ensureFirebase() {
+      if (auth && db) return true;
+      const cfg = window.FIREBASE_CONFIG || CFG_MOD.FIREBASE_CONFIG || {};
+      if (!cfg.apiKey || String(cfg.apiKey).startsWith('REPLACE_')) {
+        document.getElementById('authError').textContent = '请先在 firebase-config.js 中填入新 Firebase 项目的配置。';
+        return false;
+      }
+      const app = firebase.apps.find(a => a.name === APP_NAME) || firebase.initializeApp(cfg, APP_NAME);
+      auth = app.auth();
+      db = app.database();
+      dbRef = db.ref(DB_ROOT_PATH);
+      return true;
+    }
+
+    function isActiveAdmin(email) {
+      const norm = String(email || '').trim().toLowerCase();
+      return (state.admins || []).some(a => a.active !== false && String(a.email || '').trim().toLowerCase() === norm);
+    }
+
+    function isDriverAccount(email) {
+      const norm = String(email || '').trim().toLowerCase();
+      if (!norm) return false;
+      if (norm.endsWith(`@${DRIVER_AUTH_DOMAIN}`)) return true;
+      return (state.drivers || []).some(d => String(d.email || '').trim().toLowerCase() === norm);
+    }
+
+    async function loadData() {
+      const snap = await dbRef.once('value');
+      const raw = snap.val() || {};
+      state = {
+        admins: Array.isArray(raw.admins) ? raw.admins : [],
+        drivers: Array.isArray(raw.drivers) ? raw.drivers : [],
+        orders: Array.isArray(raw.orders) ? raw.orders : [],
+        updatedAt: raw.updatedAt || ''
+      };
+    }
+
+    function getFilteredOrders() {
+      const kw = (document.getElementById('kwInput')?.value || '').trim().toLowerCase();
+      const st = document.getElementById('statusSelect')?.value || 'ALL';
+      const tp = document.getElementById('typeSelect')?.value || 'ALL';
+      const sd = document.getElementById('startDateInput')?.value || '';
+      const ed = document.getElementById('endDateInput')?.value || '';
+      const dMap = new Map((state.drivers || []).map(d => [d.id, d.name]));
+
+      return (state.orders || []).filter(o => {
+        if (!o) return false;
+        if (st !== 'ALL' && o.status !== st) return false;
+        if (tp !== 'ALL' && o.orderType !== tp) return false;
+        if (sd && (o.dispatchDate || '') < sd) return false;
+        if (ed && (o.dispatchDate || '') > ed) return false;
+        if (kw) {
+          const hay = [o.lineName, o.destinationName, o.destinationAddress, o.vehicleNo, dMap.get(o.assignedDriverId), o.dispatchDate].join(' ').toLowerCase();
+          if (!hay.includes(kw)) return false;
+        }
+        return true;
+      });
+    }
+
+    function onFilterChange() {
+      currentPage = 1;
+      renderOrders();
+    }
+
+    function runQuery() {
+      currentPage = 1;
+      renderOrders();
+      showToast(`已匹配 ${getFilteredOrders().length} 条订单`);
+    }
+
+    function changePage(delta) {
+      const total = getFilteredOrders().length;
+      const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+      currentPage = Math.min(totalPages, Math.max(1, currentPage + delta));
+      renderOrders();
+    }
+
+    function statusBadge(status) {
+      if (status === 'COMPLETED') return '<span class="status-badge st-done">已完成</span>';
+      if (status === 'IN_PROGRESS') return '<span class="status-badge st-progress">进行中</span>';
+      return '<span class="status-badge st-assigned">已指派</span>';
+    }
+
+    function renderOrders() {
+      const dMap = new Map((state.drivers || []).map(d => [d.id, d.name]));
+      const filtered = getFilteredOrders();
+      const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+      if (currentPage > totalPages) currentPage = totalPages;
+      const startIdx = (currentPage - 1) * PAGE_SIZE;
+      const pageItems = filtered.slice(startIdx, startIdx + PAGE_SIZE);
+
+      document.getElementById('summaryCount').textContent = `共匹配 ${filtered.length} 条订单`;
+      document.getElementById('pageInfo').textContent = `第 ${currentPage} / ${totalPages} 页`;
+      document.getElementById('prevPageBtn').disabled = currentPage <= 1;
+      document.getElementById('nextPageBtn').disabled = currentPage >= totalPages;
+
+      if (!pageItems.length) {
+        document.getElementById('ordersList').innerHTML = '<div style="color:var(--muted);padding:16px 0;">暂无符合条件的订单记录。</div>';
+        return;
+      }
+
+      document.getElementById('ordersList').innerHTML = pageItems.map(o => {
+        const stopsHtml = (o.stops || []).map(s =>
+          `<span class="pickup-pill ${s.pickedUp ? 'pickup-yes' : 'pickup-no'}">${s.pickedUp ? '✓ 已接送' : '未接送'} · ${escapeHtml(s.name)}</span>`
+        ).join(' ');
+        const safeId = escapeAttr(o.id);
+        return `
+          <div class="order-item">
+            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
+              <div>
+                <strong>${escapeHtml(o.lineName)}</strong>
+                <span style="font-size:12px;color:var(--muted);">[${o.orderType === 'TEMP' ? '临时单' : '常规单'}]</span>
+                ${statusBadge(o.status)}
+              </div>
+              <button class="btn btn-danger" type="button" onclick="deleteOrderById('${safeId}')">删除记录</button>
+            </div>
+            <div style="font-size:12.5px;margin-top:5px;color:#374151;">
+              📅 ${escapeHtml(o.dispatchDate || '-')} ${escapeHtml(o.departureTime || '-')} · 🚗 ${escapeHtml(o.vehicleNo || '-')} · 👨‍✈️ ${escapeHtml(dMap.get(o.assignedDriverId) || '-')}
+            </div>
+            <div style="font-size:12px;color:var(--muted);margin-top:3px;">
+              ⏱️ 开始：${escapeHtml(formatDisplayTime(o.startedAt))} · 结束：${escapeHtml(formatDisplayTime(o.completedAt))}
+            </div>
+            ${stopsHtml ? `<div style="margin-top:6px;display:flex;flex-wrap:wrap;gap:6px;">${stopsHtml}</div>` : ''}
+            <div class="time-editor-box">
+              <div>
+                <label style="display:block;font-size:11px;color:#4b5563;margin-bottom:2px;">订单开始时间</label>
+                <input type="datetime-local" class="input input-sm" id="st_${safeId}" value="${escapeAttr(isoToLocalInputValue(o.startedAt))}" onchange="saveTimesById('${safeId}')" />
+              </div>
+              <div>
+                <label style="display:block;font-size:11px;color:#4b5563;margin-bottom:2px;">订单结束时间</label>
+                <input type="datetime-local" class="input input-sm" id="et_${safeId}" value="${escapeAttr(isoToLocalInputValue(o.completedAt))}" onchange="saveTimesById('${safeId}')" />
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    async function saveTimesById(orderId) {
+      const startIso = localInputToIso(document.getElementById(`st_${orderId}`)?.value || '');
+      const endIso = localInputToIso(document.getElementById(`et_${orderId}`)?.value || '');
+      if (startIso && endIso && new Date(endIso) < new Date(startIso)) {
+        return showToast('结束时间不能早于开始时间');
+      }
+      await loadData();
+      const idx = (state.orders || []).findIndex(o => o && o.id === orderId);
+      if (idx < 0) return showToast('订单不存在');
+      const ord = state.orders[idx];
+      ord.startedAt = startIso;
+      ord.completedAt = endIso;
+      if (endIso && ord.status !== 'COMPLETED') ord.status = 'COMPLETED';
+      else if (startIso && !endIso && ord.status === 'ASSIGNED') ord.status = 'IN_PROGRESS';
+      const now = new Date().toISOString();
+      ord.updatedAt = now;
+      await dbRef.child(`orders/${idx}`).set(ord);
+      await dbRef.child('updatedAt').set(now);
+      renderOrders();
+      showToast('已保存起止时间');
+    }
+
+    async function deleteOrderById(orderId) {
+      if (!confirm('确定要删除该条订单记录吗？')) return;
+      await loadData();
+      const nextOrders = (state.orders || []).filter(o => o && o.id !== orderId);
+      const now = new Date().toISOString();
+      await dbRef.update({ orders: nextOrders, updatedAt: now });
+      state.orders = nextOrders;
+      renderOrders();
+      showToast('已删除订单记录');
+    }
+
+    function csvCell(v) {
+      return `"${String(v ?? '').replace(/"/g, '""')}"`;
+    }
+
+    function exportCsv() {
+      const list = getFilteredOrders();
+      if (!list.length) return showToast('当前筛选条件下没有可导出的订单');
+      const dMap = new Map((state.drivers || []).map(d => [d.id, d.name]));
+      const headers = ['订单ID', '类型', '线路名称', '排班日期', '发车时间', '状态', '车辆', '司机', '目的地', '地址', '开始时间', '结束时间', '乘客明细'];
+      const rows = list.map(o => [
+        o.id,
+        o.orderType === 'TEMP' ? '临时订单' : '常规订单',
+        o.lineName,
+        o.dispatchDate,
+        o.departureTime,
+        o.status,
+        o.vehicleNo || '',
+        dMap.get(o.assignedDriverId) || '',
+        o.destinationName || '',
+        o.destinationAddress || '',
+        o.startedAt ? formatDisplayTime(o.startedAt) : '',
+        o.completedAt ? formatDisplayTime(o.completedAt) : '',
+        (o.stops || []).map(s => `${s.name}(${s.pickedUp ? '已接送' : '未接送'})`).join('；')
+      ].map(csvCell).join(','));
+      const blob = new Blob(['﻿' + [headers.map(csvCell).join(','), ...rows].join('
+')], { type: 'text/csv;charset=utf-8;' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `orders_export_${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click();
+      showToast(`已导出 ${list.length} 条记录`);
+    }
+
+    async function refreshOrders() {
+      await loadData();
+      document.getElementById('metaText').textContent = `最近同步：${new Date(state.updatedAt || Date.now()).toLocaleString('zh-CN')} · ${DB_ROOT_PATH}`;
+      renderOrders();
+      showToast('已刷新');
+    }
+
+    async function logout() {
+      if (auth) await auth.signOut();
+    }
+
+    document.getElementById('loginForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!ensureFirebase()) return;
+      document.getElementById('authError').textContent = '';
+      const email = document.getElementById('loginEmail').value.trim().toLowerCase();
+      const pwd = document.getElementById('loginPassword').value;
+      const btn = document.getElementById('loginBtn');
+      btn.disabled = true;
+      try {
+        await auth.signInWithEmailAndPassword(email, pwd);
+      } catch (err) {
+        document.getElementById('authError').textContent = '登录失败：' + (err?.code || err?.message || '认证错误');
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    (function init() {
+      if (!ensureFirebase()) return;
+      auth.onAuthStateChanged(async (user) => {
+        if (!user) {
+          document.getElementById('mainShell').style.display = 'none';
+          document.getElementById('authScreen').style.display = 'flex';
+          return;
+        }
+        await loadData();
+        const em = (user.email || '').toLowerCase();
+        if (isDriverAccount(em) || !isActiveAdmin(em)) {
+          await auth.signOut();
+          document.getElementById('mainShell').style.display = 'none';
+          document.getElementById('authScreen').style.display = 'flex';
+          document.getElementById('authError').textContent = '非启用的管理员账号，禁止访问。';
+          return;
+        }
+        document.getElementById('authScreen').style.display = 'none';
+        document.getElementById('mainShell').style.display = 'block';
+        document.getElementById('userBadge').textContent = '管理员：' + user.email;
+        document.getElementById('metaText').textContent = `最近同步：${new Date(state.updatedAt || Date.now()).toLocaleString('zh-CN')} · ${DB_ROOT_PATH}`;
+        renderOrders();
+
+        if (!isSubscribed) {
+          isSubscribed = true;
+          dbRef.on('value', (snap) => {
+            if (!snap.val()) return;
+            const raw = snap.val();
+            state.admins = Array.isArray(raw.admins) ? raw.admins : state.admins;
+            state.drivers = Array.isArray(raw.drivers) ? raw.drivers : state.drivers;
+            state.orders = Array.isArray(raw.orders) ? raw.orders : state.orders;
+            state.updatedAt = raw.updatedAt || state.updatedAt;
+            document.getElementById('metaText').textContent = `最近同步：${new Date(state.updatedAt || Date.now()).toLocaleString('zh-CN')} · ${DB_ROOT_PATH}`;
+            renderOrders();
+          });
+        }
+      });
+    })();
+  </script>
+</body>
+</html>

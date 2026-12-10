@@ -1,0 +1,910 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>司机端</title>
+  <style>
+    :root {
+      --bg: #f3f5f8;
+      --card: #ffffff;
+      --text: #111827;
+      --muted: #6b7280;
+      --primary: #1d4ed8;
+      --primary-soft: #eff6ff;
+      --border: #e5e7eb;
+      --success: #047857;
+      --success-soft: #ecfdf5;
+      --warn: #b45309;
+      --warn-soft: #fffbeb;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding-bottom: 40px;
+    }
+    .auth-overlay {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .auth-card {
+      width: 100%;
+      max-width: 410px;
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 22px;
+      box-shadow: 0 10px 25px rgba(15, 23, 42, 0.06);
+    }
+    .form-group { margin-bottom: 12px; }
+    .form-group label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 4px; color: #374151; }
+    .input {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1.5px solid #cbd5e1;
+      border-radius: 10px;
+      font-size: 15px;
+      background: #fff;
+    }
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: #fff;
+      border-bottom: 1px solid var(--border);
+      padding: 12px 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .topbar-title { font-size: 17px; font-weight: 800; }
+    .topbar-sub { font-size: 12px; color: var(--muted); }
+    .container { max-width: 640px; margin: 14px auto; padding: 0 14px; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+      margin-bottom: 14px;
+    }
+    .notify-banner {
+      background: var(--warn-soft);
+      border: 1.5px solid #f59e0b;
+      color: #92400e;
+      border-radius: 12px;
+      padding: 12px 14px;
+      margin-bottom: 14px;
+      font-weight: 700;
+      font-size: 14px;
+    }
+    .route-banner {
+      background: var(--primary-soft);
+      border: 1px solid #bfdbfe;
+      border-radius: 12px;
+      padding: 12px 14px;
+      margin-bottom: 14px;
+    }
+    .route-banner-main { font-size: 18px; font-weight: 800; color: var(--primary); }
+    .route-banner-sub { font-size: 13px; color: #1e3a8a; margin-top: 4px; }
+    .schedule-highlight {
+      margin-top: 8px;
+      padding-top: 8px;
+      border-top: 1px dashed #93c5fd;
+      font-size: 13.5px;
+      font-weight: 700;
+      color: #0f172a;
+      line-height: 1.5;
+    }
+    .stop-card {
+      background: #fff;
+      border: 1.5px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+      margin-bottom: 12px;
+    }
+    .stop-title { font-size: 17px; font-weight: 800; }
+    .stop-meta { font-size: 13.5px; color: #374151; margin-top: 5px; }
+    .four-btn-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-top: 12px;
+    }
+    .quick-btn {
+      padding: 12px 10px;
+      border-radius: 11px;
+      font-size: 14px;
+      font-weight: 800;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      border: 1.5px solid #bfdbfe;
+      background: var(--primary-soft);
+      color: var(--primary);
+    }
+    .quick-btn.call-btn { border-color: #bbf7d0; background: #f0fdf4; color: #15803d; }
+    .quick-btn.disabled { opacity: 0.45; pointer-events: none; }
+    .action-btn {
+      padding: 13px 10px;
+      border-radius: 11px;
+      border: 1.5px solid #cbd5e1;
+      background: #fff;
+      color: #111827;
+      font-size: 14.5px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .action-btn.done { background: var(--success-soft); border-color: #10b981; color: var(--success); }
+    .btn {
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--text);
+      border-radius: 10px;
+      padding: 8px 11px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .btn-primary {
+      width: 100%;
+      padding: 12px;
+      font-size: 15.5px;
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #fff;
+    }
+    .btn-start {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #fff;
+      padding: 13px;
+      border-radius: 11px;
+      font-size: 15px;
+      font-weight: 800;
+      cursor: pointer;
+      flex: 1;
+    }
+    .btn-complete {
+      background: var(--success);
+      border-color: var(--success);
+      color: #fff;
+      padding: 13px;
+      border-radius: 11px;
+      font-size: 15px;
+      font-weight: 800;
+      cursor: pointer;
+      flex: 1;
+    }
+    .mode-switch-row {
+      margin-top: 10px;
+      text-align: center;
+    }
+    .link-btn {
+      background: none;
+      border: none;
+      color: var(--primary);
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: underline;
+      padding: 2px 4px;
+    }
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.45);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 80;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-card {
+      width: 100%;
+      max-width: 400px;
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 20px;
+      box-shadow: 0 14px 32px rgba(15, 23, 42, 0.16);
+    }
+    .error-text { color: #b91c1c; font-size: 13px; margin-top: 8px; min-height: 18px; }
+    .toast {
+      position: fixed;
+      bottom: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #111827;
+      color: #fff;
+      padding: 10px 16px;
+      border-radius: 10px;
+      font-size: 13.5px;
+      z-index: 60;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+      white-space: nowrap;
+    }
+    .toast.show { opacity: 1; }
+  </style>
+</head>
+<body>
+  <div class="auth-overlay" id="driverAuthScreen">
+    <div class="auth-card">
+      <h2 style="margin:0 0 6px;font-size:20px;font-weight:800;">司机端登录</h2>
+      <p style="margin:0 0 14px;font-size:13px;color:var(--muted);line-height:1.5;">
+        输入已录入司机名单的手机号；若为首次登录，可切换为设置自己的密码。支持与调度员端多窗口/多标签页同时在线。
+      </p>
+      <form id="driverAuthForm">
+        <div class="form-group">
+          <label for="dPhone">司机手机号</label>
+          <input class="input" type="tel" id="dPhone" required autocomplete="tel" placeholder="例如：713-555-0101" />
+        </div>
+        <div id="existingPwdGroup" class="form-group">
+          <label for="dPassword">登录密码</label>
+          <input class="input" type="password" id="dPassword" autocomplete="current-password" placeholder="请输入密码" />
+        </div>
+        <div id="firstTimePwdGroup" style="display:none;">
+          <div class="form-group">
+            <label for="dNewPwd">首次登录 · 设置新密码（至少6位）*</label>
+            <input class="input" type="password" id="dNewPwd" placeholder="请设置密码" />
+          </div>
+          <div class="form-group">
+            <label for="dConfirmPwd">确认新密码 *</label>
+            <input class="input" type="password" id="dConfirmPwd" placeholder="再次输入密码" />
+          </div>
+        </div>
+        <button class="btn btn-primary" type="submit" id="dLoginBtn">登录</button>
+        <div class="mode-switch-row">
+          <button type="button" class="link-btn" id="toggleFirstPwdModeBtn">首次登录 / 设置新密码</button>
+        </div>
+        <div class="error-text" id="dAuthError"></div>
+      </form>
+    </div>
+  </div>
+
+  <div id="driverAppShell" style="display:none;">
+    <header class="topbar">
+      <div>
+        <div class="topbar-title">司机端任务清单</div>
+        <div class="topbar-sub" id="driverSubInfo">已登录</div>
+      </div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;">
+        <button type="button" class="btn" id="refreshBtn">刷新路线</button>
+        <button type="button" class="btn" id="changePwdBtn">修改密码</button>
+        <button type="button" class="btn" id="logoutBtn">退出登录</button>
+      </div>
+    </header>
+
+    <div class="container">
+      <div id="taskWorkspace"></div>
+    </div>
+  </div>
+
+  <!-- 司机修改密码弹窗 -->
+  <div class="modal-backdrop" id="drvChangePwdModal" onclick="if(event.target===this) closeDrvChangePwdModal()">
+    <div class="modal-card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+        <strong style="font-size:17px;">修改司机登录密码</strong>
+        <button type="button" class="btn" style="padding:4px 9px;font-size:12.5px;" onclick="closeDrvChangePwdModal()">关闭</button>
+      </div>
+      <form id="drvChangePwdForm">
+        <div class="form-group">
+          <label for="drvNewPwd1">新密码（至少 6 位）*</label>
+          <input type="password" class="input" id="drvNewPwd1" required minlength="6" autocomplete="new-password" placeholder="请输入新密码" />
+        </div>
+        <div class="form-group">
+          <label for="drvNewPwd2">确认新密码 *</label>
+          <input type="password" class="input" id="drvNewPwd2" required minlength="6" autocomplete="new-password" placeholder="请再次输入新密码" />
+        </div>
+        <div class="error-text" id="drvChangePwdErr"></div>
+        <div style="display:flex;gap:8px;margin-top:12px;">
+          <button type="button" class="btn" style="flex:1;padding:11px;" onclick="closeDrvChangePwdModal()">取消</button>
+          <button type="submit" class="btn btn-primary" style="flex:1;padding:11px;" id="drvChangePwdSubmitBtn">确认修改</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+  <script src="./firebase-config.js"></script>
+  <script>
+    const SYNC = window.FleetDispatchConfig || window.FleetTestSync || {};
+    const DB_ROOT_PATH = SYNC.DB_ROOT_PATH || 'fleetDispatchV4';
+    const ROLE_APP_NAME = 'fleet_v4_driver_app';
+    const DRIVER_AUTH_DOMAIN = 'driver.local';
+    const ACK_KEY_PREFIX = (SYNC.STORAGE_PREFIX || 'fleet_v4_') + 'ack_';
+
+    let firebaseApp = null;
+    let auth = null;
+    let db = null;
+    let dbRef = null;
+    let state = null;
+    let currentUser = null;
+    let currentDriver = null;
+    let currentDriverIndex = -1;
+    let hasPendingNotification = false;
+    let isSubscribed = false;
+    let isSettingFirstPwd = false;
+    let toastTimer = null;
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    }
+    function escapeAttr(str) { return escapeHtml(str); }
+
+    function normalizePhoneDigits(phone) {
+      return String(phone || '').replace(/\D/g, '');
+    }
+
+    function phoneToAuthEmail(phone) {
+      const digits = normalizePhoneDigits(phone);
+      return digits ? `${digits}@${DRIVER_AUTH_DOMAIN}` : '';
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove('show'), 2200);
+    }
+
+    function formatDisplayTime(isoStr) {
+      if (!isoStr) return '-';
+      const d = new Date(isoStr);
+      if (Number.isNaN(d.getTime())) return String(isoStr);
+      return d.toLocaleString('zh-CN');
+    }
+
+    function ensureFirebaseReady() {
+      if (auth && db) return true;
+      const cfg = (window.FIREBASE_CONFIG || SYNC.FIREBASE_CONFIG || {});
+      if (!cfg.apiKey || String(cfg.apiKey).startsWith('YOUR_')) {
+        document.getElementById('dAuthError').textContent = '请先在 firebase-config.js 中填入新建测试项目的真实 Firebase 配置。';
+        return false;
+      }
+      firebaseApp = firebase.apps.find(a => a.name === ROLE_APP_NAME)
+        || firebase.initializeApp(cfg, ROLE_APP_NAME);
+      auth = firebaseApp.auth();
+      db = firebaseApp.database();
+      dbRef = db.ref(DB_ROOT_PATH);
+      return true;
+    }
+
+    function normalizeState(raw) {
+      const s = Object.assign({ drivers: [], admins: [], orders: [], notificationSeq: 0 }, raw || {});
+      s.drivers = Array.isArray(s.drivers) ? s.drivers : [];
+      s.admins = Array.isArray(s.admins) ? s.admins : [];
+      s.orders = Array.isArray(s.orders) ? s.orders : [];
+      return s;
+    }
+
+    async function loadCloudState() {
+      const snap = await dbRef.once('value');
+      return normalizeState(snap.val());
+    }
+
+    function findDriverEntryByPhone(phone) {
+      const targetDigits = normalizePhoneDigits(phone);
+      const drivers = state?.drivers || [];
+      if (!targetDigits) return { index: -1, driver: null };
+      for (let i = 0; i < drivers.length; i++) {
+        const d = drivers[i];
+        if (d && normalizePhoneDigits(d.phone) === targetDigits) {
+          return { index: i, driver: d };
+        }
+      }
+      return { index: -1, driver: null };
+    }
+
+    function findDriverEntryByAuthEmail(authEmail) {
+      const norm = String(authEmail || '').trim().toLowerCase();
+      const drivers = state?.drivers || [];
+      if (!norm) return { index: -1, driver: null };
+      const localPart = norm.endsWith(`@${DRIVER_AUTH_DOMAIN}`)
+        ? norm.slice(0, -(DRIVER_AUTH_DOMAIN.length + 1))
+        : '';
+      const localDigits = normalizePhoneDigits(localPart);
+
+      for (let i = 0; i < drivers.length; i++) {
+        const d = drivers[i];
+        if (!d) continue;
+        const dDigits = normalizePhoneDigits(d.phone);
+        const mappedEmail = phoneToAuthEmail(d.phone).toLowerCase();
+        const legacyEmail = String(d.email || '').trim().toLowerCase();
+        if (
+          (mappedEmail && mappedEmail === norm) ||
+          (legacyEmail && legacyEmail === norm) ||
+          (localDigits && dDigits && localDigits === dDigits)
+        ) {
+          return { index: i, driver: d };
+        }
+      }
+      return { index: -1, driver: null };
+    }
+
+    function findOrderEntryById(orderId) {
+      const orders = state?.orders || [];
+      for (let i = 0; i < orders.length; i++) {
+        const o = orders[i];
+        if (o && o.id === orderId) {
+          return { index: i, order: o };
+        }
+      }
+      return { index: -1, order: null };
+    }
+
+    async function markCurrentDriverPasswordSet(msg) {
+      if (!currentDriver || currentDriverIndex < 0) return;
+      currentDriver.passwordSet = true;
+      if (state && Array.isArray(state.drivers) && state.drivers[currentDriverIndex]) {
+        state.drivers[currentDriverIndex].passwordSet = true;
+      }
+      const now = new Date().toISOString();
+      try {
+        await dbRef.child(`drivers/${currentDriverIndex}`).update({
+          passwordSet: true,
+          lastLoginAt: now,
+          updatedAt: now
+        });
+      } catch (permErr) {
+        console.warn('Update driver passwordSet flag skipped/denied by RTDB rules:', permErr);
+      }
+      renderWorkspace();
+      if (msg) showToast(msg);
+    }
+
+    async function saveDriverOrderNode(orderId, updaterFn, msg) {
+      const latestState = await loadCloudState();
+      state = latestState;
+      const orders = state.orders || [];
+      const ordIdx = orders.findIndex(o => o && o.id === orderId);
+      if (ordIdx < 0) return showToast('未找到对应订单');
+      const ord = orders[ordIdx];
+      const shouldSave = updaterFn(ord);
+      if (shouldSave === false) return;
+      const now = new Date().toISOString();
+      ord.updatedAt = now;
+      if (currentDriver?.phone && !ord.assignedDriverPhone) {
+        ord.assignedDriverPhone = currentDriver.phone;
+      }
+      await dbRef.child(`orders/${ordIdx}`).set(ord);
+      await dbRef.child('updatedAt').set(now);
+      renderWorkspace();
+      if (msg) showToast(msg);
+    }
+
+    function getDriverNearestOrder(driverId) {
+      const mine = (state?.orders || []).filter(
+        o => o.assignedDriverId === driverId && o.status !== 'COMPLETED'
+      );
+      if (!mine.length) return null;
+      mine.sort((a, b) => {
+        const keyA = `${a.dispatchDate || '9999-12-31'} ${a.departureTime || '23:59'}`;
+        const keyB = `${b.dispatchDate || '9999-12-31'} ${b.departureTime || '23:59'}`;
+        if (keyA !== keyB) return keyA.localeCompare(keyB);
+        return String(a.createdAt || '').localeCompare(String(b.createdAt || ''));
+      });
+      return mine[0];
+    }
+
+    function getOrderSignatureForDriver(order) {
+      if (!order) return 'NONE';
+      return `${order.id}|${order.version || 1}|${order.dispatchDate}|${order.departureTime}|${order.vehicleNo}|${order.status}`;
+    }
+
+    function checkNotificationState() {
+      if (!currentDriver) {
+        hasPendingNotification = false;
+        return;
+      }
+      const nearest = getDriverNearestOrder(currentDriver.id);
+      const curSig = getOrderSignatureForDriver(nearest);
+      let ackSig = '';
+      try {
+        ackSig = localStorage.getItem(ACK_KEY_PREFIX + currentDriver.id) || '';
+      } catch (_) {}
+      hasPendingNotification = Boolean(nearest && curSig !== ackSig);
+    }
+
+    function acknowledgeAndRefresh() {
+      if (currentDriver) {
+        const nearest = getDriverNearestOrder(currentDriver.id);
+        try {
+          localStorage.setItem(ACK_KEY_PREFIX + currentDriver.id, getOrderSignatureForDriver(nearest));
+        } catch (_) {}
+      }
+      hasPendingNotification = false;
+      renderWorkspace();
+      showToast('已刷新路线，可继续执行接送或完成订单');
+    }
+
+    async function startOrder(orderId) {
+      const { order } = findOrderEntryById(orderId);
+      if (!order || order.status === 'COMPLETED') return;
+      await saveDriverOrderNode(orderId, (ord) => {
+        if (ord.status === 'COMPLETED') return false;
+        const now = new Date().toISOString();
+        ord.status = 'IN_PROGRESS';
+        if (!ord.startedAt) ord.startedAt = now;
+        return true;
+      }, '订单已开始（进行中），已记录开始时间');
+    }
+
+    async function completeOrder(orderId) {
+      const { order } = findOrderEntryById(orderId);
+      if (!order) return;
+      await saveDriverOrderNode(orderId, (ord) => {
+        const now = new Date().toISOString();
+        if (!ord.startedAt) ord.startedAt = ord.createdAt || now;
+        ord.status = 'COMPLETED';
+        ord.completedAt = now;
+        return true;
+      }, '订单已完成，已记录起止时间并释放车辆/司机');
+    }
+
+    async function toggleStopFlag(orderId, stopIdx, field) {
+      const { order } = findOrderEntryById(orderId);
+      if (!order || !order.stops || !order.stops[stopIdx]) return;
+      if (order.status === 'COMPLETED') return showToast('订单已完成，不可修改站点');
+      const targetName = order.stops[stopIdx].name;
+      let nextVal = false;
+      await saveDriverOrderNode(orderId, (ord) => {
+        if (ord.status === 'COMPLETED' || !ord.stops || !ord.stops[stopIdx]) return false;
+        const st = ord.stops[stopIdx];
+        nextVal = !st[field];
+        st[field] = nextVal;
+        st.updatedAt = new Date().toISOString();
+        if (field === 'pickedUp') {
+          st.pickedUpAt = nextVal ? st.updatedAt : '';
+        }
+        return true;
+      }, field === 'pickedUp'
+        ? (nextVal ? `已确认「${targetName}」已接送，调度端已同步` : `已取消「${targetName}」已接送状态`)
+        : '已更新送餐状态');
+    }
+
+    function buildTelHref(phone) {
+      const c = String(phone || '').replace(/[^\d+]/g, '');
+      return c ? `tel:${c}` : '';
+    }
+
+    function buildNavHref(address) {
+      const q = String(address || '').trim();
+      return q ? `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(q)}` : '';
+    }
+
+    function renderWorkspace() {
+      if (!state || !currentDriver) return;
+      document.getElementById('driverSubInfo').textContent =
+        `${currentDriver.name} · ${currentDriver.phone || ''}`;
+
+      const workspace = document.getElementById('taskWorkspace');
+      const order = getDriverNearestOrder(currentDriver.id);
+
+      const bannerHtml = hasPendingNotification
+        ? `<div class="notify-banner">
+             🔔 收到调度新派单或订单变更！请点击右上角「刷新路线」同步最新任务后再进行操作。
+           </div>`
+        : '';
+
+      if (!order) {
+        workspace.innerHTML = bannerHtml + `
+          <div class="card" style="text-align:center;padding:28px 16px;">
+            <div style="font-size:16px;font-weight:700;margin-bottom:6px;">当前暂无待执行的最近订单</div>
+            <div style="font-size:13px;color:var(--muted);">若有新订单派发，收到通知后点击右上角「刷新路线」。</div>
+          </div>
+        `;
+        return;
+      }
+
+      const stops = order.stops || [];
+      const stopsHtml = stops.length === 0
+        ? `<div class="card" style="text-align:center;color:var(--muted);">当前订单暂无乘客站点</div>`
+        : stops.map((s, idx) => {
+            const stopAddr = s.address || order.destinationAddress || '';
+            const destLabel = s.destinationName || order.destinationName || '';
+            const telHref = buildTelHref(s.phone);
+            const navHref = buildNavHref(stopAddr);
+            return `
+              <div class="stop-card">
+                <div class="stop-title">#${idx + 1} ${escapeHtml(s.name)}</div>
+                <div class="stop-meta"><strong>电话：</strong>${escapeHtml(s.phone || '-')}</div>
+                ${destLabel ? `<div class="stop-meta"><strong>目的地：</strong>${escapeHtml(destLabel)}</div>` : ''}
+                <div class="stop-meta"><strong>地址：</strong>${escapeHtml(stopAddr || '-')}</div>
+                <div class="four-btn-grid">
+                  <a class="quick-btn call-btn ${telHref ? '' : 'disabled'}" href="${escapeAttr(telHref || '#')}">📞 一键呼叫</a>
+                  <a class="quick-btn ${navHref ? '' : 'disabled'}" href="${escapeAttr(navHref || '#')}" target="_blank" rel="noopener noreferrer">🧭 一键导航</a>
+                  <button type="button" class="action-btn ${s.pickedUp ? 'done' : ''}" onclick="toggleStopFlag('${escapeAttr(order.id)}', ${idx}, 'pickedUp')">
+                    ${s.pickedUp ? '✓ 已接送' : '确认已接送'}
+                  </button>
+                  <button type="button" class="action-btn ${s.mealDelivered ? 'done' : ''}" onclick="toggleStopFlag('${escapeAttr(order.id)}', ${idx}, 'mealDelivered')">
+                    ${s.mealDelivered ? '✓ 餐食已送达' : '餐食已送达'}
+                  </button>
+                </div>
+              </div>
+            `;
+          }).join('');
+
+      const statusText = order.status === 'IN_PROGRESS' ? '进行中' : '已指派';
+      const typeText = order.orderType === 'TEMP' ? '临时订单' : '常规订单';
+
+      workspace.innerHTML = bannerHtml + `
+        <div class="route-banner">
+          <div class="route-banner-main">${escapeHtml(order.lineName)}（${typeText} · ${statusText}）</div>
+          <div class="route-banner-sub">车辆：${escapeHtml(order.vehicleNo || '未指定')} · 司机：${escapeHtml(currentDriver.name)}</div>
+          <div class="schedule-highlight">
+            📅 日期与发车时间：${escapeHtml(order.dispatchDate)} · ${escapeHtml(order.departureTime)}<br/>
+            📍 站点数量：共 ${stops.length} 个乘客站点（按顺序依次执行）<br/>
+            ⏱️ 开始时间：${escapeHtml(formatDisplayTime(order.startedAt))} · 结束时间：${escapeHtml(formatDisplayTime(order.completedAt))}
+          </div>
+        </div>
+        ${stopsHtml}
+        <div class="card" style="display:flex;gap:10px;">
+          <button type="button" class="btn-start" onclick="startOrder('${escapeAttr(order.id)}')" ${order.status === 'IN_PROGRESS' ? 'disabled style="opacity:0.6;"' : ''}>
+            ${order.status === 'IN_PROGRESS' ? '进行中' : '开始订单'}
+          </button>
+          <button type="button" class="btn-complete" onclick="completeOrder('${escapeAttr(order.id)}')">
+            完成订单
+          </button>
+        </div>
+      `;
+    }
+
+    function setFirstPwdMode(enabled) {
+      isSettingFirstPwd = Boolean(enabled);
+      document.getElementById('firstTimePwdGroup').style.display = isSettingFirstPwd ? 'block' : 'none';
+      document.getElementById('existingPwdGroup').style.display = isSettingFirstPwd ? 'none' : 'block';
+      document.getElementById('dPassword').required = !isSettingFirstPwd;
+      document.getElementById('dNewPwd').required = isSettingFirstPwd;
+      document.getElementById('dConfirmPwd').required = isSettingFirstPwd;
+      document.getElementById('dLoginBtn').textContent = isSettingFirstPwd ? '设置密码并登录' : '登录';
+      document.getElementById('toggleFirstPwdModeBtn').textContent = isSettingFirstPwd ? '返回普通密码登录' : '首次登录 / 设置新密码';
+      document.getElementById('dAuthError').textContent = '';
+    }
+
+    document.getElementById('toggleFirstPwdModeBtn').addEventListener('click', () => {
+      setFirstPwdMode(!isSettingFirstPwd);
+    });
+
+    document.getElementById('driverAuthForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const errEl = document.getElementById('dAuthError');
+      const btn = document.getElementById('dLoginBtn');
+      errEl.textContent = '';
+      if (!ensureFirebaseReady()) return;
+
+      const phone = document.getElementById('dPhone').value.trim();
+      const authEmail = phoneToAuthEmail(phone);
+      const pwd = document.getElementById('dPassword').value;
+
+      if (!authEmail) {
+        errEl.textContent = '请输入有效的司机手机号。';
+        return;
+      }
+
+      btn.disabled = true;
+      btn.textContent = '验证中...';
+      try {
+        if (!isSettingFirstPwd) {
+          await auth.signInWithEmailAndPassword(authEmail, pwd);
+          state = await loadCloudState();
+          const entry = findDriverEntryByPhone(phone);
+          currentDriverIndex = entry.index;
+          currentDriver = entry.driver;
+          if (!currentDriver) {
+            await auth.signOut();
+            errEl.textContent = '该手机号未录入司机名单，请联系调度员添加。';
+            return;
+          }
+          if (currentDriver.active === false) {
+            await auth.signOut();
+            errEl.textContent = '该司机账号已停用，请联系调度员。';
+            return;
+          }
+          await markCurrentDriverPasswordSet('已登录司机端');
+          return;
+        }
+
+        const p1 = document.getElementById('dNewPwd').value;
+        const p2 = document.getElementById('dConfirmPwd').value;
+        if (p1.length < 6) return (errEl.textContent = '密码至少需要 6 位字符。');
+        if (p1 !== p2) return (errEl.textContent = '两次输入的密码不一致。');
+
+        btn.textContent = '设置中...';
+        try {
+          try {
+            state = await loadCloudState();
+            const preEntry = findDriverEntryByPhone(phone);
+            if (state && Array.isArray(state.drivers) && state.drivers.length > 0) {
+              if (!preEntry.driver) {
+                errEl.textContent = '该手机号未录入司机名单，请联系调度员添加。';
+                return;
+              }
+              if (preEntry.driver.active === false) {
+                errEl.textContent = '该司机账号已停用，请联系调度员。';
+                return;
+              }
+            }
+          } catch (preLoadErr) {
+            // If unauthenticated read is denied by RTDB rules, proceed to createUserWithEmailAndPassword
+          }
+
+          await auth.createUserWithEmailAndPassword(authEmail, p1);
+          state = await loadCloudState();
+          const entry = findDriverEntryByPhone(phone);
+          currentDriverIndex = entry.index;
+          currentDriver = entry.driver;
+          if (!currentDriver || currentDriver.active === false) {
+            await auth.signOut();
+            errEl.textContent = '该手机号不在已启用的司机名单中。';
+            return;
+          }
+          await markCurrentDriverPasswordSet('密码设置成功，已登录司机端');
+        } catch (createErr) {
+          if (createErr?.code === 'auth/email-already-in-use') {
+            try {
+              await auth.signInWithEmailAndPassword(authEmail, p1);
+              state = await loadCloudState();
+              const entry = findDriverEntryByPhone(phone);
+              currentDriverIndex = entry.index;
+              currentDriver = entry.driver;
+              if (!currentDriver || currentDriver.active === false) {
+                await auth.signOut();
+                errEl.textContent = '该手机号不在已启用的司机名单中。';
+                return;
+              }
+              await markCurrentDriverPasswordSet('已登录司机端');
+            } catch (signInErr) {
+              errEl.textContent = '该手机号已设置过密码，请切换为“返回普通密码登录”输入原有密码。';
+            }
+          } else {
+            errEl.textContent = '设置密码失败：' + (createErr?.code || createErr?.message || '认证错误');
+          }
+        }
+      } catch (err) {
+        errEl.textContent = '登录失败：请检查手机号或密码（' + (err?.code || err?.message || '认证错误') + '）。';
+      } finally {
+        btn.disabled = false;
+        btn.textContent = isSettingFirstPwd ? '设置密码并登录' : '登录';
+      }
+    });
+
+    document.getElementById('refreshBtn').addEventListener('click', async () => {
+      state = await loadCloudState();
+      if (currentDriver?.phone) {
+        const entry = findDriverEntryByPhone(currentDriver.phone);
+        currentDriverIndex = entry.index;
+        currentDriver = entry.driver;
+      }
+      checkNotificationState();
+      acknowledgeAndRefresh();
+    });
+
+    function closeDrvChangePwdModal() {
+      document.getElementById('drvChangePwdModal').classList.remove('open');
+    }
+
+    document.getElementById('changePwdBtn').addEventListener('click', () => {
+      if (!currentUser) return;
+      document.getElementById('drvNewPwd1').value = '';
+      document.getElementById('drvNewPwd2').value = '';
+      document.getElementById('drvChangePwdErr').textContent = '';
+      document.getElementById('drvChangePwdModal').classList.add('open');
+      setTimeout(() => document.getElementById('drvNewPwd1')?.focus(), 50);
+    });
+
+    document.getElementById('drvChangePwdForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!currentUser) return;
+      const errEl = document.getElementById('drvChangePwdErr');
+      const btn = document.getElementById('drvChangePwdSubmitBtn');
+      const p1 = document.getElementById('drvNewPwd1').value;
+      const p2 = document.getElementById('drvNewPwd2').value;
+      errEl.textContent = '';
+
+      if (p1.length < 6) {
+        errEl.textContent = '密码至少需要 6 位字符。';
+        return;
+      }
+      if (p1 !== p2) {
+        errEl.textContent = '两次输入的密码不一致，请重新输入。';
+        return;
+      }
+
+      btn.disabled = true;
+      btn.textContent = '保存中...';
+      try {
+        await currentUser.updatePassword(p1);
+        closeDrvChangePwdModal();
+        showToast('密码已修改成功');
+      } catch (err) {
+        errEl.textContent = '修改失败（若登录时间较长请先退出重登）：' + (err?.code || err?.message || '错误');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '确认修改';
+      }
+    });
+
+    document.getElementById('logoutBtn').addEventListener('click', async () => {
+      if (auth) await auth.signOut();
+    });
+
+    (function initAuth() {
+      if (!ensureFirebaseReady()) return;
+      setFirstPwdMode(false);
+      auth.onAuthStateChanged(async (user) => {
+        currentUser = user || null;
+        if (!user) {
+          currentDriver = null;
+          currentDriverIndex = -1;
+          document.getElementById('driverAppShell').style.display = 'none';
+          document.getElementById('driverAuthScreen').style.display = 'flex';
+          return;
+        }
+        try {
+          state = await loadCloudState();
+        } catch (err) {
+          await auth.signOut();
+          document.getElementById('driverAppShell').style.display = 'none';
+          document.getElementById('driverAuthScreen').style.display = 'flex';
+          document.getElementById('dAuthError').textContent =
+            '读取云端数据失败（' + (err?.code || err?.message || '错误') + '）。';
+          return;
+        }
+
+        const entry = findDriverEntryByAuthEmail(user.email);
+        currentDriverIndex = entry.index;
+        currentDriver = entry.driver;
+        if (!currentDriver || currentDriver.active === false) {
+          await auth.signOut();
+          document.getElementById('driverAuthScreen').style.display = 'flex';
+          document.getElementById('driverAppShell').style.display = 'none';
+          document.getElementById('dAuthError').textContent = '该账号不在已启用的司机名单中，无法登录司机端。';
+          return;
+        }
+        document.getElementById('driverAuthScreen').style.display = 'none';
+        document.getElementById('driverAppShell').style.display = 'block';
+
+        checkNotificationState();
+        renderWorkspace();
+
+        if (!isSubscribed) {
+          isSubscribed = true;
+          dbRef.on('value', (snap) => {
+            if (!snap.val() || !currentDriver) return;
+            state = normalizeState(snap.val());
+            const updatedEntry = currentDriver.phone
+              ? findDriverEntryByPhone(currentDriver.phone)
+              : findDriverEntryByAuthEmail(user.email);
+            if (updatedEntry.driver) {
+              currentDriverIndex = updatedEntry.index;
+              currentDriver = updatedEntry.driver;
+            }
+            checkNotificationState();
+            renderWorkspace();
+          });
+        }
+      });
+    })();
+  </script>
+</body>
+</html>
