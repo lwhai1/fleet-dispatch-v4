@@ -686,9 +686,10 @@
       </div>
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
         <span id="currentUserBadge" style="font-size:12.5px;font-weight:600;"></span>
-        <button class="btn" type="button" onclick="toggleBox('whitelistBox')">人员管理</button>
+        <a class="btn" href="./orders.html" target="_blank" rel="noopener noreferrer">全部订单记录</a>
+        <button class="btn" type="button" onclick="openModalBox('whitelistModal')">人员管理</button>
         <button class="btn" type="button" onclick="toggleBox('vehicleBox')">车辆管理</button>
-        <button class="btn" type="button" onclick="toggleBox('destManageBox')">常用目的地管理</button>
+        <button class="btn" type="button" onclick="openModalBox('destModal')">常用目的地</button>
         <button class="btn" type="button" onclick="toggleBox('regEditorBox')">常规线路管理</button>
         <button class="btn btn-primary" type="button" onclick="manualRefreshAndCheckAuto()">刷新状态</button>
         <button class="btn" type="button" onclick="changeDispatcherPassword()">修改密码</button>
@@ -763,32 +764,7 @@
       </div>
 
       <div>
-        <section class="manager-box" id="whitelistBox" style="display:none;">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-            <strong>人员管理（管理员名单 & 司机名单 · 启停控制）</strong>
-            <button class="btn" type="button" style="padding:3px 8px;font-size:11.5px;" onclick="toggleBox('whitelistBox')">收起</button>
-          </div>
-          <div class="grid-2" style="margin-bottom:10px;">
-            <div style="background:#fff;border:1px solid var(--border);border-radius:8px;padding:10px;">
-              <div style="font-weight:700;font-size:13px;margin-bottom:6px;">管理员名单</div>
-              <div style="display:flex;gap:6px;margin-bottom:8px;flex-wrap:wrap;">
-                <input class="input input-sm" id="newAdminName" placeholder="姓名" style="width:90px;" />
-                <input class="input input-sm" type="email" id="newAdminEmail" placeholder="管理员邮箱" style="flex:1;min-width:140px;" />
-                <button class="btn btn-primary" type="button" onclick="addWhitelistAdmin()">添加</button>
-              </div>
-              <div id="adminWhitelistList"></div>
-            </div>
-            <div style="background:#fff;border:1px solid var(--border);border-radius:8px;padding:10px;">
-              <div style="font-weight:700;font-size:13px;margin-bottom:6px;">司机名单（司机手机号登录 · 首次登录设密码）</div>
-              <div style="display:flex;gap:6px;margin-bottom:8px;flex-wrap:wrap;">
-                <input class="input input-sm" id="newDriverName" placeholder="司机姓名" style="width:90px;" />
-                <input class="input input-sm" type="tel" id="newDriverPhone" placeholder="司机手机号（如 713-555-0101）" style="flex:1;min-width:150px;" />
-                <button class="btn btn-primary" type="button" onclick="addWhitelistDriver()">添加</button>
-              </div>
-              <div id="driverWhitelistList"></div>
-            </div>
-          </div>
-        </section>
+
 
         <section class="manager-box" id="vehicleBox" style="display:none;">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
@@ -802,26 +778,7 @@
           <div id="vehicleManageList" style="display:flex;flex-wrap:wrap;gap:8px;"></div>
         </section>
 
-        <section class="manager-box" id="destManageBox" style="display:none;">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-            <strong>常用目的地管理（修改名称/地址 · 删除误录条目）</strong>
-            <button class="btn" type="button" style="padding:3px 8px;font-size:11.5px;" onclick="toggleBox('destManageBox')">收起</button>
-          </div>
-          <div class="grid-3" style="margin-bottom:8px;">
-            <div>
-              <label style="display:block;font-size:11.5px;font-weight:600;margin-bottom:3px;color:#374151;">目的地点名称 *</label>
-              <input class="input input-sm" id="newCommonDestName" placeholder="例如：丰建伟综合诊所" />
-            </div>
-            <div style="grid-column: span 2;">
-              <label style="display:block;font-size:11.5px;font-weight:600;margin-bottom:3px;color:#374151;">详细地址 *</label>
-              <div style="display:flex;gap:6px;">
-                <input class="input input-sm" id="newCommonDestAddr" placeholder="例如：9180 Bellaire Blvd, Houston, TX 77036" style="flex:1;" />
-                <button class="btn btn-primary" type="button" onclick="addCommonDestinationFromManager()">+ 添加</button>
-              </div>
-            </div>
-          </div>
-          <div id="commonDestinationManageList"></div>
-        </section>
+
 
         <section class="manager-box" id="regEditorBox" style="display:none;">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
@@ -945,50 +902,13 @@
           </div>
         </section>
 
-        <section class="panel">
-          <div class="collapse-header" onclick="toggleOrderSection('archiveOrdersBody', 'archiveOrdersToggleText')">
-            <span>▾ 全部订单记录（常规单 / 临时单 / 已完成 · 查询、改时间与离线导出）</span>
-            <span style="display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted);font-weight:500;">
-              <span id="archiveMatchCount"></span>
-              <span id="archiveOrdersToggleText">点击折叠</span>
-            </span>
+        <section class="panel" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+          <div>
+            <strong>全部订单记录</strong>
+            <span style="font-size:12.5px;color:var(--muted);margin-left:8px;">历史查询、时间调整与 CSV 导出已独立至新页面，保持调度台清爽流畅</span>
           </div>
-          <div class="collapse-body" id="archiveOrdersBody">
-            <div class="archive-filter-bar">
-              <div>
-                <label style="display:block;font-size:11.5px;font-weight:600;margin-bottom:3px;color:#374151;">关键词搜索</label>
-                <input class="input input-sm" id="orderFilterKeyword" placeholder="搜线路名/目的地/司机/车辆..." oninput="renderOrderArchive()" onkeydown="if(event.key==='Enter'){event.preventDefault();queryOrdersArchive();}" />
-              </div>
-              <div>
-                <label style="display:block;font-size:11.5px;font-weight:600;margin-bottom:3px;color:#374151;">订单状态</label>
-                <select class="select" style="padding:6px 8px;font-size:12.5px;" id="orderFilterStatus" onchange="renderOrderArchive()">
-                  <option value="ALL">全部状态</option>
-                  <option value="ASSIGNED">已指派</option>
-                  <option value="IN_PROGRESS">进行中</option>
-                  <option value="COMPLETED">已完成</option>
-                </select>
-              </div>
-              <div>
-                <label style="display:block;font-size:11.5px;font-weight:600;margin-bottom:3px;color:#374151;">订单类型</label>
-                <select class="select" style="padding:6px 8px;font-size:12.5px;" id="orderFilterType" onchange="renderOrderArchive()">
-                  <option value="ALL">全部类型</option>
-                  <option value="TEMP">临时订单</option>
-                  <option value="REGULAR">常规订单</option>
-                </select>
-              </div>
-              <div>
-                <label style="display:block;font-size:11.5px;font-weight:600;margin-bottom:3px;color:#374151;">开始日期</label>
-                <input type="date" class="input input-sm" id="exportStartDate" onchange="renderOrderArchive()" />
-              </div>
-              <div>
-                <label style="display:block;font-size:11.5px;font-weight:600;margin-bottom:3px;color:#374151;">结束日期</label>
-                <input type="date" class="input input-sm" id="exportEndDate" onchange="renderOrderArchive()" />
-              </div>
-              <button class="btn btn-primary" type="button" onclick="queryOrdersArchive()">🔍 查询</button>
-              <button class="btn btn-success" type="button" onclick="exportOrdersOffline('csv')">⬇ 导出</button>
-            </div>
-            <div id="archiveOrdersList"></div>
-          </div>
+          <a class="btn btn-primary" href="./orders.html" target="_blank" rel="noopener noreferrer">打开全部订单记录页面 ↗</a>
+        </section>
         </section>
       </div>
     </div>
@@ -1048,6 +968,60 @@
     </div>
   </div>
 
+  <!-- 人员管理弹窗 -->
+  <div class="modal-backdrop" id="whitelistModal" onclick="if(event.target===this) closeModalBox('whitelistModal')">
+    <div class="modal-card" style="max-width:780px;max-height:88vh;overflow-y:auto;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+        <strong style="font-size:16px;">人员管理（管理员名单 & 司机名单）</strong>
+        <button class="btn" type="button" style="padding:3px 8px;font-size:12px;" onclick="closeModalBox('whitelistModal')">关闭</button>
+      </div>
+      <div class="grid-2" style="margin-bottom:8px;">
+        <div style="background:#f9fafb;border:1px solid var(--border);border-radius:8px;padding:10px;">
+          <div style="font-weight:700;font-size:13px;margin-bottom:6px;">管理员名单</div>
+          <div style="display:flex;gap:6px;margin-bottom:8px;flex-wrap:wrap;">
+            <input class="input input-sm" id="newAdminName" placeholder="姓名" style="width:90px;" />
+            <input class="input input-sm" type="email" id="newAdminEmail" placeholder="管理员邮箱" style="flex:1;min-width:140px;" />
+            <button class="btn btn-primary" type="button" onclick="addWhitelistAdmin()">添加</button>
+          </div>
+          <div id="adminWhitelistList"></div>
+        </div>
+        <div style="background:#f9fafb;border:1px solid var(--border);border-radius:8px;padding:10px;">
+          <div style="font-weight:700;font-size:13px;margin-bottom:6px;">司机名单（手机号登录 · 首次设密）</div>
+          <div style="display:flex;gap:6px;margin-bottom:8px;flex-wrap:wrap;">
+            <input class="input input-sm" id="newDriverName" placeholder="司机姓名" style="width:90px;" />
+            <input class="input input-sm" type="tel" id="newDriverPhone" placeholder="司机手机号" style="flex:1;min-width:140px;" />
+            <button class="btn btn-primary" type="button" onclick="addWhitelistDriver()">添加</button>
+          </div>
+          <div id="driverWhitelistList"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 常用目的地管理弹窗 -->
+  <div class="modal-backdrop" id="destModal" onclick="if(event.target===this) closeModalBox('destModal')">
+    <div class="modal-card" style="max-width:680px;max-height:88vh;overflow-y:auto;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+        <strong style="font-size:16px;">常用目的地管理</strong>
+        <button class="btn" type="button" style="padding:3px 8px;font-size:12px;" onclick="closeModalBox('destModal')">关闭</button>
+      </div>
+      <div class="grid-3" style="margin-bottom:8px;">
+        <div>
+          <label style="display:block;font-size:11.5px;font-weight:600;margin-bottom:3px;color:#374151;">目的地点名称 *</label>
+          <input class="input input-sm" id="newCommonDestName" placeholder="例如：丰建伟综合诊所" />
+        </div>
+        <div style="grid-column: span 2;">
+          <label style="display:block;font-size:11.5px;font-weight:600;margin-bottom:3px;color:#374151;">详细地址 *</label>
+          <div style="display:flex;gap:6px;">
+            <input class="input input-sm" id="newCommonDestAddr" placeholder="详细地址" style="flex:1;" />
+            <button class="btn btn-primary" type="button" onclick="addCommonDestinationFromManager()">+ 添加</button>
+          </div>
+        </div>
+      </div>
+      <div id="commonDestinationManageList"></div>
+    </div>
+  </div>
+
   <div class="vehicle-info-tooltip" id="vehicleHoverTooltip"></div>
   <div class="toast" id="toast"></div>
 
@@ -1056,9 +1030,9 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
   <script src="./firebase-config.js"></script>
   <script>
-    const SYNC = window.FleetTestSync || {};
-    const DB_ROOT_PATH = SYNC.DB_ROOT_PATH || 'dispatchTestSystemV3';
-    const ROLE_APP_NAME = 'fleet_dispatcher_app';
+    const SYNC = window.FleetDispatchConfig || window.FleetTestSync || {};
+    const DB_ROOT_PATH = SYNC.DB_ROOT_PATH || 'fleetDispatchV4';
+    const ROLE_APP_NAME = 'fleet_v4_dispatcher_app';
     const DRIVER_AUTH_DOMAIN = 'driver.local';
     const INITIAL_PRESET_DESTINATIONS = [];
 
@@ -1380,6 +1354,18 @@
       await runAutoRegularPushIfDue(true);
       renderAll();
       showToast('已刷新云端状态');
+    }
+
+    function openModalBox(id) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.classList.add('open');
+      if (id === 'whitelistModal' && state) renderWhitelistBox();
+      if (id === 'destModal' && state) renderCommonDestinationBox();
+    }
+    function closeModalBox(id) {
+      const el = document.getElementById(id);
+      if (el) el.classList.remove('open');
     }
 
     function toggleBox(id) {
@@ -3153,7 +3139,6 @@
     }
 
     function queryOrdersArchive() {
-      renderOrderArchive();
       const count = getFilteredArchiveOrders().length;
       showToast(`查询完成，共匹配 ${count} 条订单`);
     }
@@ -3322,10 +3307,7 @@
       renderDraftStops();
       renderResourceSelectors(document.getElementById('editingOrderId').value, document.getElementById('tVehicleSelect').value, document.getElementById('tDriverSelect').value);
       renderActiveOrders();
-      renderOrderArchive();
       renderVehicleBox();
-      if (document.getElementById('whitelistBox').style.display !== 'none') renderWhitelistBox();
-      if (document.getElementById('destManageBox').style.display !== 'none') renderCommonDestinationBox();
       if (document.getElementById('regEditorBox').style.display !== 'none') renderRegularEditorBox();
       requestAnimationFrame(syncStickyOffsets);
     }

@@ -324,11 +324,11 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
   <script src="./firebase-config.js"></script>
   <script>
-    const SYNC = window.FleetTestSync || {};
-    const DB_ROOT_PATH = SYNC.DB_ROOT_PATH || 'dispatchTestSystemV3';
-    const ROLE_APP_NAME = 'fleet_driver_app';
+    const SYNC = window.FleetDispatchConfig || window.FleetTestSync || {};
+    const DB_ROOT_PATH = SYNC.DB_ROOT_PATH || 'fleetDispatchV4';
+    const ROLE_APP_NAME = 'fleet_v4_driver_app';
     const DRIVER_AUTH_DOMAIN = 'driver.local';
-    const ACK_KEY_PREFIX = (SYNC.STORAGE_PREFIX || 'fleet_test_v3_') + 'ack_';
+    const ACK_KEY_PREFIX = (SYNC.STORAGE_PREFIX || 'fleet_v4_') + 'ack_';
 
     let firebaseApp = null;
     let auth = null;
