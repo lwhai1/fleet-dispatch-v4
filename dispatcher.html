@@ -749,7 +749,7 @@
             <span id="poolCountText" style="font-size:12px;color:var(--muted);font-weight:400;"></span>
           </h2>
           <div class="search-box">
-            <input type="text" class="input input-sm" id="memberSearchInput" placeholder="搜索会员编号、姓名、电话、地址、备注..." oninput="renderMemberPool()" />
+            <input type="text" class="input input-sm" id="memberSearchInput" placeholder="搜索会员编号、姓名、电话、地址、备注..." oninput="scheduleRenderMemberPool(true)" />
             <button type="button" class="btn" style="padding:5px 8px;" onclick="clearMemberSearch()">清空</button>
           </div>
           <div style="display:flex;gap:6px;margin-bottom:8px;flex-wrap:wrap;">
@@ -1050,6 +1050,11 @@
     let isSubscribed = false;
     let autoPushRunning = false;
     let toastTimer = null;
+    let memberSearchDebounceTimer = null;
+    let memberPoolRenderLimit = 40;
+    const MEMBER_POOL_BATCH_SIZE = 40;
+    let cachedRouteIndexSource = null;
+    let cachedMemberRouteIndex = new Map();
 
     function escapeHtml(str) {
       return String(str ?? '')
@@ -1232,6 +1237,7 @@
 
     async function persistState(toastMsg, paths = null) {
       state = normalizeState(state);
+      cachedRouteIndexSource = null;
       const nowIso = new Date().toISOString();
       state.updatedAt = nowIso;
       if (Array.isArray(paths) && paths.length > 0) {
@@ -1351,6 +1357,7 @@
 
     async function manualRefreshAndCheckAuto() {
       state = await loadCloudState();
+      cachedRouteIndexSource = null;
       await runAutoRegularPushIfDue(true);
       renderAll();
       showToast('已刷新云端状态');
@@ -1571,7 +1578,49 @@
       else showToast('未识别到有效 CSV 数据（至少需姓名与电话）');
     }
 
+    function buildMemberRouteIndex(routes) {
+      const list = Array.isArray(routes) ? routes : [];
+      if (cachedRouteIndexSource === list) {
+        return cachedMemberRouteIndex;
+      }
+      const idxMap = new Map();
+      for (let rIdx = 0; rIdx < list.length; rIdx++) {
+        const route = list[rIdx];
+        if (!route || !Array.isArray(route.stops)) continue;
+        for (let sIdx = 0; sIdx < route.stops.length; sIdx++) {
+          const stop = route.stops[sIdx];
+          if (!stop || !stop.memberId) continue;
+          let arr = idxMap.get(stop.memberId);
+          if (!arr) {
+            arr = [];
+            idxMap.set(stop.memberId, arr);
+          }
+          arr.push(route);
+        }
+      }
+      cachedRouteIndexSource = list;
+      cachedMemberRouteIndex = idxMap;
+      return idxMap;
+    }
+
+    function scheduleRenderMemberPool(resetBatch = true) {
+      if (resetBatch) {
+        memberPoolRenderLimit = MEMBER_POOL_BATCH_SIZE;
+      }
+      clearTimeout(memberSearchDebounceTimer);
+      memberSearchDebounceTimer = setTimeout(() => {
+        renderMemberPool();
+      }, 150);
+    }
+
+    function loadMoreMemberCards() {
+      memberPoolRenderLimit += MEMBER_POOL_BATCH_SIZE;
+      renderMemberPool();
+    }
+
     function clearMemberSearch() {
+      clearTimeout(memberSearchDebounceTimer);
+      memberPoolRenderLimit = MEMBER_POOL_BATCH_SIZE;
       document.getElementById('memberSearchInput').value = '';
       renderMemberPool();
     }
@@ -2600,7 +2649,6 @@
       item.name = nextName;
       item.address = nextAddr;
 
-      // Sync matching draft stops in current temporary order form
       let syncedDraft = false;
       (draftStops || []).forEach(st => {
         if (
@@ -2628,7 +2676,6 @@
       const removedName = item.name || '该地点';
       state.savedDestinations.splice(idx, 1);
 
-      // Clear selectedDestIdx if it pointed to deleted custom item
       const allList = getDestinationList();
       (draftStops || []).forEach(st => {
         if (st.selectedDestIdx !== '' && Number(st.selectedDestIdx) >= allList.length) {
@@ -3245,14 +3292,23 @@
       const list = kw
         ? all.filter(m => [m.memberNo, m.name, m.phone, m.address, m.specialNeeds, m.notes].join(' ').toLowerCase().includes(kw))
         : all;
-      const routes = state.regularRoutes || [];
-      document.getElementById('poolCountText').textContent = `共 ${list.length} / ${all.length} 张`;
+      const routeIndex = buildMemberRouteIndex(state.regularRoutes || []);
+      const visibleCount = Math.min(list.length, Math.max(MEMBER_POOL_BATCH_SIZE, memberPoolRenderLimit));
+      const visibleList = list.slice(0, visibleCount);
+      const remainingCount = list.length - visibleCount;
+
+      document.getElementById('poolCountText').textContent =
+        remainingCount > 0
+          ? `显示 ${visibleCount} / ${list.length}（总 ${all.length} 张）`
+          : `共 ${list.length} / ${all.length} 张`;
+
       if (!list.length) {
         document.getElementById('memberPoolList').innerHTML = `<div style="padding:14px;text-align:center;color:var(--muted);font-size:12.5px;">暂无匹配会员，可点上方“新建 / 编辑长者卡片”或“批量 CSV 导入”。</div>`;
         return;
       }
-      document.getElementById('memberPoolList').innerHTML = list.map(m => {
-        const joinedRoutes = routes.filter(r => (r.stops || []).some(s => s.memberId === m.id));
+
+      const cardsHtml = visibleList.map(m => {
+        const joinedRoutes = routeIndex.get(m.id) || [];
         const badgesHtml = joinedRoutes.length
           ? `<div class="selected-routes-badges">
               ${joinedRoutes.map(r => `
@@ -3283,6 +3339,16 @@
           </div>
         `;
       }).join('');
+
+      const loadMoreHtml = remainingCount > 0
+        ? `<div style="padding:8px 0 4px;text-align:center;">
+             <button type="button" class="btn btn-block" style="padding:8px 10px;font-size:12.5px;" onclick="loadMoreMemberCards()">
+               加载更多会员（剩余 ${remainingCount} 张，每次 +${MEMBER_POOL_BATCH_SIZE}）
+             </button>
+           </div>`
+        : '';
+
+      document.getElementById('memberPoolList').innerHTML = cardsHtml + loadMoreHtml;
     }
 
     function syncStickyOffsets() {
@@ -3298,6 +3364,7 @@
 
     function renderAll() {
       if (!state) return;
+      cachedRouteIndexSource = null;
       document.getElementById('syncStatusText').textContent =
         `最近同步：${new Date(state.updatedAt || Date.now()).toLocaleString('zh-CN')} · ${DB_ROOT_PATH}`;
       renderFleetStatusStrip();
