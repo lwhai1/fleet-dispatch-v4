@@ -1557,12 +1557,55 @@
       return out;
     }
 
+    function normalizePhoneDigits(phone) {
+      return String(phone || '').replace(/\D/g, '');
+    }
+
+    function normalizeMemberKey(memberNo, name, phone) {
+      const no = String(memberNo || '').trim().toLowerCase();
+      if (no) return 'no:' + no;
+      const n = String(name || '').trim().toLowerCase();
+      const p = normalizePhoneDigits(phone) || String(phone || '').trim().toLowerCase();
+      return 'np:' + n + '|' + p;
+    }
+
+    function syncRegularRoutesMember(member) {
+      if (!member || !member.id) return false;
+      let changed = false;
+      (state.regularRoutes || []).forEach(r => {
+        (r.stops || []).forEach(s => {
+          if (s.memberId === member.id) {
+            if (
+              s.memberNo !== member.memberNo ||
+              s.name !== member.name ||
+              s.phone !== member.phone ||
+              s.address !== member.address ||
+              s.specialNeeds !== member.specialNeeds ||
+              s.notes !== member.notes
+            ) {
+              s.memberNo = member.memberNo;
+              s.name = member.name;
+              s.phone = member.phone;
+              s.address = member.address;
+              s.specialNeeds = member.specialNeeds;
+              s.notes = member.notes;
+              changed = true;
+            }
+          }
+        });
+      });
+      return changed;
+    }
+
     async function importMembersCsv(e) {
       const file = e.target.files?.[0];
       if (!file) return;
       const text = await file.text();
       const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
-      if (!lines.length) return;
+      if (!lines.length) {
+        e.target.value = '';
+        return;
+      }
       const firstCols = parseCsvLine(lines[0]).map(c => c.replace(/^\uFEFF/, '').trim());
       const c0Lower = (firstCols[0] || '').toLowerCase();
       const c1Lower = (firstCols[1] || '').toLowerCase();
@@ -1581,27 +1624,30 @@
       }
 
       const startIdx = hasHeader ? 1 : 0;
-      let added = 0;
+
+      // 1. 同一份 CSV 文件内部先按唯一键去重（后面行覆盖前面行，保留最新一条）
+      const parsedMap = new Map();
       for (let i = startIdx; i < lines.length; i++) {
         const cols = parseCsvLine(lines[i]);
         let memberNo = '', name = '', phone = '', address = '', specialNeeds = '', notes = '';
         if (hasMemberNoCol) {
-          memberNo = cols[0] || '';
-          name = cols[1] || '';
-          phone = cols[2] || '';
-          address = cols[3] || '';
-          specialNeeds = cols[4] || '';
-          notes = cols[5] || '';
+          memberNo = (cols[0] || '').trim();
+          name = (cols[1] || '').trim();
+          phone = (cols[2] || '').trim();
+          address = (cols[3] || '').trim();
+          specialNeeds = (cols[4] || '').trim();
+          notes = (cols[5] || '').trim();
         } else {
-          name = cols[0] || '';
-          phone = cols[1] || '';
-          address = cols[2] || '';
-          specialNeeds = cols[3] || '';
-          notes = cols[4] || '';
+          name = (cols[0] || '').trim();
+          phone = (cols[1] || '').trim();
+          address = (cols[2] || '').trim();
+          specialNeeds = (cols[3] || '').trim();
+          notes = (cols[4] || '').trim();
         }
         if (!name || !phone) continue;
-        state.members.unshift({
-          id: 'm-' + Date.now() + '-' + i + '-' + Math.random().toString(36).slice(2, 4),
+
+        const key = normalizeMemberKey(memberNo, name, phone);
+        parsedMap.set(key, {
           memberNo,
           name,
           phone,
@@ -1609,11 +1655,90 @@
           specialNeeds,
           notes
         });
-        added++;
       }
+
+      if (parsedMap.size === 0) {
+        e.target.value = '';
+        showToast('未识别到有效 CSV 数据（至少需姓名与电话）');
+        return;
+      }
+
+      // 2. 先清理现有会员列表中可能已存在的历史重复记录（保留最靠前的一条）
+      const existingMembers = Array.isArray(state.members) ? state.members : [];
+      const dedupedExisting = [];
+      const byNoMap = new Map();
+      const byNamePhoneMap = new Map();
+      let cleanedOldDuplicates = false;
+
+      for (const m of existingMembers) {
+        const noKey = String(m.memberNo || '').trim().toLowerCase();
+        const npKey = String(m.name || '').trim().toLowerCase() + '|' + (normalizePhoneDigits(m.phone) || String(m.phone || '').trim().toLowerCase());
+        if ((noKey && byNoMap.has(noKey)) || byNamePhoneMap.has(npKey)) {
+          cleanedOldDuplicates = true;
+          continue;
+        }
+        dedupedExisting.push(m);
+        if (noKey) byNoMap.set(noKey, m);
+        byNamePhoneMap.set(npKey, m);
+      }
+      state.members = dedupedExisting;
+
+      // 3. 将 CSV 记录与现有会员合并：匹配到则原位更新（保留原 id 及常规线路关联），未匹配到则新增
+      let added = 0;
+      let updated = 0;
+      let routesUpdated = false;
+      const newRecords = [];
+
+      let seq = 0;
+      for (const item of parsedMap.values()) {
+        const noKey = item.memberNo.toLowerCase();
+        const npKey = item.name.toLowerCase() + '|' + (normalizePhoneDigits(item.phone) || item.phone.toLowerCase());
+        const matched = (noKey && byNoMap.get(noKey)) || byNamePhoneMap.get(npKey);
+
+        if (matched) {
+          matched.memberNo = item.memberNo || matched.memberNo || '';
+          matched.name = item.name;
+          matched.phone = item.phone;
+          matched.address = item.address;
+          matched.specialNeeds = item.specialNeeds;
+          matched.notes = item.notes;
+          if (syncRegularRoutesMember(matched)) {
+            routesUpdated = true;
+          }
+          if (matched.memberNo) byNoMap.set(matched.memberNo.toLowerCase(), matched);
+          byNamePhoneMap.set(npKey, matched);
+          updated++;
+        } else {
+          const created = {
+            id: 'm-' + Date.now() + '-' + (seq++) + '-' + Math.random().toString(36).slice(2, 5),
+            memberNo: item.memberNo,
+            name: item.name,
+            phone: item.phone,
+            address: item.address,
+            specialNeeds: item.specialNeeds,
+            notes: item.notes
+          };
+          newRecords.push(created);
+          if (created.memberNo) byNoMap.set(created.memberNo.toLowerCase(), created);
+          byNamePhoneMap.set(npKey, created);
+          added++;
+        }
+      }
+
+      if (newRecords.length > 0) {
+        state.members = [...newRecords.reverse(), ...state.members];
+      }
+
       e.target.value = '';
-      if (added > 0) await persistState(`已批量导入 ${added} 位会员`, ['members']);
-      else showToast('未识别到有效 CSV 数据（至少需姓名与电话）');
+      const scopes = ['members'];
+      if (routesUpdated) scopes.push('regularRoutes');
+
+      const summaryParts = [];
+      if (added > 0) summaryParts.push(`新增 ${added} 位`);
+      if (updated > 0) summaryParts.push(`更新 ${updated} 位`);
+      if (cleanedOldDuplicates) summaryParts.push('已清理历史重复项');
+
+      await persistState(`CSV 导入完成：${summaryParts.join('，') || '无新增变更'}`, scopes);
     }
 
     function buildMemberRouteIndex(routes) {
