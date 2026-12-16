@@ -632,7 +632,7 @@
 
       const bannerHtml = hasPendingNotification
         ? `<div class="notify-banner">
-             🔔 收到调度新派单或订单变更！请点击右上角「刷新路线」同步最新任务后再进行操作。
+             🔔 收到调度新派单或订单变更！请点击「刷新路线」同步最新任务后再进行操作。
            </div>`
         : '';
 
@@ -640,7 +640,7 @@
         workspace.innerHTML = bannerHtml + `
           <div class="card" style="text-align:center;padding:28px 16px;">
             <div style="font-size:16px;font-weight:700;margin-bottom:6px;">当前暂无待执行的最近订单</div>
-            <div style="font-size:13px;color:var(--muted);">若有新订单派发，收到通知后点击右上角「刷新路线」。</div>
+            <div style="font-size:13px;color:var(--muted);">若有新订单派发，收到通知后点击「刷新路线」。</div>
           </div>
         `;
         return;
