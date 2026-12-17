@@ -817,7 +817,12 @@
             <input type="text" class="input input-sm" id="memberSearchInput" placeholder="搜索会员编号、姓名、电话、地址、备注..." oninput="scheduleRenderMemberPool(true)" />
             <button type="button" class="btn" style="padding:5px 8px;" onclick="clearMemberSearch()">清空</button>
           </div>
-          <div style="display:flex;gap:6px;margin-bottom:8px;flex-wrap:wrap;">
+          <div style="display:flex;gap:6px;margin-bottom:8px;flex-wrap:wrap;align-items:center;">
+            <select id="memberSortSelect" class="input input-sm" style="width:auto;padding:4px 6px;font-size:11.5px;" onchange="setMemberPoolSort(this.value)" title="人员卡片池排序方式">
+              <option value="no" selected>按会员编号排序</option>
+              <option value="name">按姓名排序</option>
+              <option value="orig">原始顺序</option>
+            </select>
             <label class="btn" style="padding:4px 8px;font-size:11.5px;">
               批量 CSV 导入
               <input type="file" accept=".csv,text/csv" style="display:none;" onchange="importMembersCsv(event)" />
@@ -1118,6 +1123,7 @@
     let toastTimer = null;
     let memberSearchDebounceTimer = null;
     let memberPoolRenderLimit = 40;
+    let memberPoolSortMode = 'no';
     const MEMBER_POOL_BATCH_SIZE = 40;
     let cachedRouteIndexSource = null;
     let cachedMemberRouteIndex = new Map();
@@ -3523,12 +3529,42 @@
       }
     }
 
+    function compareMemberByNo(a, b) {
+      const na = String(a.memberNo || '').trim();
+      const nb = String(b.memberNo || '').trim();
+      if (na && !nb) return -1;
+      if (!na && nb) return 1;
+      if (na && nb) {
+        const c = na.localeCompare(nb, 'en', { numeric: true, sensitivity: 'base' });
+        if (c !== 0) return c;
+      }
+      return String(a.name || '').localeCompare(String(b.name || ''), 'zh-CN');
+    }
+
+    function compareMemberByName(a, b) {
+      const collator = new Intl.Collator(['zh-CN-u-co-pinyin', 'zh-CN', 'en'], {
+        sensitivity: 'base',
+        numeric: true
+      });
+      const c = collator.compare(String(a.name || ''), String(b.name || ''));
+      if (c !== 0) return c;
+      return compareMemberByNo(a, b);
+    }
+
+    function setMemberPoolSort(mode) {
+      memberPoolSortMode = ['no', 'name', 'orig'].includes(mode) ? mode : 'no';
+      memberPoolRenderLimit = MEMBER_POOL_BATCH_SIZE;
+      renderMemberPool();
+    }
+
     function renderMemberPool() {
       const kw = (document.getElementById('memberSearchInput')?.value || '').trim().toLowerCase();
       const all = state.members || [];
       const list = kw
         ? all.filter(m => [m.memberNo, m.name, m.phone, m.address, m.specialNeeds, m.notes].join(' ').toLowerCase().includes(kw))
-        : all;
+        : all.slice();
+      if (memberPoolSortMode === 'no') list.sort(compareMemberByNo);
+      else if (memberPoolSortMode === 'name') list.sort(compareMemberByName);
       const routeIndex = buildMemberRouteIndex(state.regularRoutes || []);
       const visibleCount = Math.min(list.length, Math.max(MEMBER_POOL_BATCH_SIZE, memberPoolRenderLimit));
       const visibleList = list.slice(0, visibleCount);
