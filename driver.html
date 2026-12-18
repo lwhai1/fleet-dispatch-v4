@@ -570,6 +570,15 @@
     async function startOrder(orderId) {
       const { order } = findOrderEntryById(orderId);
       if (!order || order.status === 'COMPLETED') return;
+      const todayStr = (() => { const d = new Date(); const p = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; })();
+      const conflict = (state.orders || []).find(o =>
+        o.id !== order.id && o.status !== 'COMPLETED' &&
+        (o.status === 'IN_PROGRESS' || (o.orderType !== 'REGULAR' && (o.dispatchDate || '') <= todayStr)) &&
+        ((order.vehicleNo && o.vehicleNo === order.vehicleNo) ||
+         (order.assignedDriverId && o.assignedDriverId === order.assignedDriverId)));
+      if (conflict) {
+        return showToast(`不能开始：车辆/司机已有未完成的订单「${conflict.lineName || '未命名线路'}」，请先完成该单再开始本单`);
+      }
       await saveDriverOrderNode(orderId, (ord) => {
         if (ord.status === 'COMPLETED') return false;
         const now = new Date().toISOString();

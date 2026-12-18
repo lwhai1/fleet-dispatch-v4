@@ -1929,6 +1929,28 @@
       return true;
     }
 
+    // v5.5 冲突防护（并入 v5.1）：未开始的常规单虽不占用，但派临时单借用其车辆/司机时先提醒；
+    // 订单开始（IN_PROGRESS）时若车辆/司机已被其他占用单使用则拦截，避免两单同时进行。
+    function getPendingRegularConflicts(vehicleNo, driverId, refDate, excludeOrderId = '') {
+      return (state.orders || []).filter(o =>
+        o.orderType === 'REGULAR' && o.status !== 'COMPLETED' && o.status !== 'IN_PROGRESS' &&
+        (!excludeOrderId || o.id !== excludeOrderId) &&
+        ((o.dispatchDate || '') <= (refDate || getDateStrOffset(0))) &&
+        ((vehicleNo && o.vehicleNo === vehicleNo) || (driverId && o.assignedDriverId === driverId)));
+    }
+
+    function getOccupyingConflicts(order) {
+      if (!order) return [];
+      return (state.orders || []).filter(o =>
+        o.id !== order.id && orderOccupiesResources(o) &&
+        ((order.vehicleNo && o.vehicleNo === order.vehicleNo) ||
+         (order.assignedDriverId && o.assignedDriverId === order.assignedDriverId)));
+    }
+
+    function describeOrderBrief(o) {
+      return `「${o.lineName || '未命名线路'}」${o.dispatchDate || ''} ${o.departureTime || ''}`.trim();
+    }
+
     function getOccupiedResources(excludeOrderId = '') {
       const busyVehicles = new Map();
       const busyDrivers = new Map();
@@ -1944,19 +1966,29 @@
     function renderFleetStatusStrip() {
       const { busyVehicles, busyDrivers } = getOccupiedResources();
       const driverMap = new Map((state.drivers || []).map(d => [d.id, d.name]));
+      const vCount = new Map(); const dCount = new Map();
+      (state.orders || []).forEach(o => {
+        if (!orderOccupiesResources(o)) return;
+        if (o.vehicleNo) vCount.set(o.vehicleNo, (vCount.get(o.vehicleNo) || 0) + 1);
+        if (o.assignedDriverId) dCount.set(o.assignedDriverId, (dCount.get(o.assignedDriverId) || 0) + 1);
+      });
       const vChips = (state.vehicles || []).map((v, idx) => {
         const ord = busyVehicles.get(v);
         const hoverAttrs = `onmouseenter="showVehicleInfoTooltip(this, ${idx})" onmouseleave="hideVehicleInfoTooltip()" onclick="hideVehicleInfoTooltip(); openVehicleInfoModal(${idx})"`;
         if (ord) {
           const dName = driverMap.get(ord.assignedDriverId) || '未定司机';
-          return `<span class="chip chip-busy chip-vehicle-hover" ${hoverAttrs}>🚗 ${escapeHtml(v)} · 占用(${escapeHtml(ord.lineName)}/${escapeHtml(dName)})</span>`;
+          const n = vCount.get(v) || 1;
+          const label = n > 1 ? `⚠ 占用冲突(${n}单)` : `占用(${escapeHtml(ord.lineName)}/${escapeHtml(dName)})`;
+          return `<span class="chip chip-busy chip-vehicle-hover" ${hoverAttrs}>🚗 ${escapeHtml(v)} · ${label}</span>`;
         }
         return `<span class="chip chip-free chip-vehicle-hover" ${hoverAttrs}>🚗 ${escapeHtml(v)} · 空闲</span>`;
       }).join('');
       const dChips = (state.drivers || []).filter(d => d.active !== false).map(d => {
         const ord = busyDrivers.get(d.id);
         if (ord) {
-          return `<span class="chip chip-busy">👨‍✈️ ${escapeHtml(d.name)} · 占用(${escapeHtml(ord.lineName)})</span>`;
+          const n = dCount.get(d.id) || 1;
+          const label = n > 1 ? `⚠ 占用冲突(${n}单)` : `占用(${escapeHtml(ord.lineName)})`;
+          return `<span class="chip chip-busy">👨‍✈️ ${escapeHtml(d.name)} · ${label}</span>`;
         }
         return `<span class="chip chip-free">👨‍✈️ ${escapeHtml(d.name)} · 空闲</span>`;
       }).join('');
@@ -3292,6 +3324,12 @@
       const { busyVehicles, busyDrivers } = getOccupiedResources(editId);
       if (busyVehicles.has(vehicleNo)) return showToast(`车辆「${vehicleNo}」当前已被其他未完成订单占用`);
       if (busyDrivers.has(assignedDriverId)) return showToast('所选司机当前已有未完成订单');
+      const pendingRegs = getPendingRegularConflicts(vehicleNo, assignedDriverId, dispatchDate, editId);
+      if (pendingRegs.length) {
+        const list = pendingRegs.map(describeOrderBrief).join('、');
+        const ok = confirm(`提醒：所选车辆/司机还有未开始的常规单 ${list}。\n临时单可以先派，但须在常规单开始前完成；常规单开始时若临时单未完成，系统将拦截开始。\n仍要派这张临时单吗？`);
+        if (!ok) return showToast('已取消派单');
+      }
 
       for (let i = 0; i < draftStops.length; i++) {
         const st = draftStops[i];
@@ -3412,6 +3450,15 @@
       }
 
       if (ord.startedAt === startIso && ord.completedAt === endIso) return;
+
+      if (startIso && !endIso && ord.status === 'ASSIGNED') {
+        const conflicts = getOccupyingConflicts(ord);
+        if (conflicts.length) {
+          showToast(`不能开始：车辆/司机已被 ${conflicts.map(describeOrderBrief).join('、')} 占用，请先完成该单`);
+          renderActiveOrders();
+          return;
+        }
+      }
 
       ord.startedAt = startIso;
       ord.completedAt = endIso;
