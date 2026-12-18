@@ -1446,6 +1446,14 @@
       await persistState(`已手动发送常规线路「${reg.lineName}」（${targetDate}）${pauseTip}`, ['orders', 'notificationSeq']);
     }
 
+    // 自动发单到期判断：线路的排班日期（dispatchDate）未到之前不自动发送；
+    // 未设置排班日期的线路按原规则（到自动发送时间即发）。
+    function isRegularRouteDueForAutoSend(reg, targetDate) {
+      if (!reg || reg.autoSendEnabled === false) return false;
+      if (reg.dispatchDate && targetDate < reg.dispatchDate) return false;
+      return true;
+    }
+
     async function runAutoRegularPushIfDue(silent = true) {
       if (!state || autoPushRunning) return false;
       autoPushRunning = true;
@@ -1469,6 +1477,8 @@
 
           const isPickup = reg.tripType === 'pickup';
           const targetDate = isPickup ? tomorrow : today;
+          // 预先设置的未来线路：发车日期未到之前不自动发送（等手动发送或到期自动发送）
+          if (!isRegularRouteDueForAutoSend(reg, targetDate)) continue;
           const targetWeekday = new Date(`${targetDate}T12:00:00`).getDay();
           if (!normalizeAutoSendDays(reg.autoSendDays).includes(targetWeekday)) continue;
           const pushKey = `${reg.id}_${targetDate}`;
@@ -1908,11 +1918,14 @@
       renderMemberPool();
     }
 
-    // 占用规则：常规单在司机点「开始订单」(IN_PROGRESS) 之前不占用车辆/司机；
-    // 临时单维持原规则（指派后即占用）。已完成订单不占用。
+    // 占用规则：未到发车日期的订单不占用车辆/司机，任何订单类型都一样；
+    // 常规单到发车日后仍须司机点「开始订单」(IN_PROGRESS) 才占用；
+    // 临时单到发车日后指派即占用。已完成订单不占用；进行中订单始终占用。
     function orderOccupiesResources(o) {
       if (!o || o.status === 'COMPLETED') return false;
-      if (o.orderType === 'REGULAR' && o.status !== 'IN_PROGRESS') return false;
+      if (o.status === 'IN_PROGRESS') return true;
+      if ((o.dispatchDate || '') > getDateStrOffset(0)) return false;
+      if (o.orderType === 'REGULAR') return false;
       return true;
     }
 
@@ -3450,10 +3463,13 @@
       const status = order?.status;
       if (status === 'COMPLETED') return `<span class="status-badge st-done">已完成</span>`;
       if (status === 'IN_PROGRESS') return `<span class="status-badge st-progress">进行中（占用车/司机）</span>`;
+      if ((order?.dispatchDate || '') > getDateStrOffset(0)) return `<span class="status-badge st-assigned">已指派（未到发车日 · 不占用）</span>`;
       if (order?.orderType === 'REGULAR') return `<span class="status-badge st-assigned">已指派（未开始 · 不占用）</span>`;
       return `<span class="status-badge st-assigned">已指派（占用车/司机）</span>`;
     }
 
+    // 未完成订单列表：订单只有在「手动发送」或「自动发送」后才生成并进入列表；
+    // 预先设置但未发送的常规线路不会产生订单，到了发车日期也不会自动出现。
     function renderActiveOrders() {
       const driverMap = new Map((state.drivers || []).map(d => [d.id, d.name]));
       const active = (state.orders || []).filter(o => o.status !== 'COMPLETED');
