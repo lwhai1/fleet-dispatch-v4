@@ -1908,11 +1908,19 @@
       renderMemberPool();
     }
 
+    // 占用规则：常规单在司机点「开始订单」(IN_PROGRESS) 之前不占用车辆/司机；
+    // 临时单维持原规则（指派后即占用）。已完成订单不占用。
+    function orderOccupiesResources(o) {
+      if (!o || o.status === 'COMPLETED') return false;
+      if (o.orderType === 'REGULAR' && o.status !== 'IN_PROGRESS') return false;
+      return true;
+    }
+
     function getOccupiedResources(excludeOrderId = '') {
       const busyVehicles = new Map();
       const busyDrivers = new Map();
       (state.orders || []).forEach(o => {
-        if (o.status === 'COMPLETED') return;
+        if (!orderOccupiesResources(o)) return;
         if (excludeOrderId && o.id === excludeOrderId) return;
         if (o.vehicleNo) busyVehicles.set(o.vehicleNo, o);
         if (o.assignedDriverId) busyDrivers.set(o.assignedDriverId, o);
@@ -2151,7 +2159,7 @@
 
       const activeOrder = (state.orders || []).find(o => o.status !== 'COMPLETED' && o.vehicleNo === vName);
       if (activeOrder) {
-        return showToast(`无法删除：车辆「${vName}」正被未完成订单「${activeOrder.lineName}」占用`);
+        return showToast(`无法删除：车辆「${vName}」仍有未完成订单「${activeOrder.lineName}」在使用`);
       }
 
       const boundRoutes = (state.regularRoutes || []).filter(r => r.vehicleNo === vName);
@@ -2226,6 +2234,7 @@
       const { busyVehicles } = getOccupiedResources();
       listEl.innerHTML = (state.vehicles || []).map((v, idx) => {
         const busyOrd = busyVehicles.get(v);
+        const openOrd = (state.orders || []).find(o => o.status !== 'COMPLETED' && o.vehicleNo === v);
         return `
           <div class="stop-row" style="margin-top:0;padding:7px 10px;">
             <div>
@@ -2239,7 +2248,7 @@
               <span class="vehicle-info-hover-wrap" onmouseenter="showVehicleInfoTooltip(this, ${idx})" onmouseleave="hideVehicleInfoTooltip()">
                 <button class="btn" type="button" style="padding:3px 8px;font-size:11.5px;border-color:#bfdbfe;background:#eff6ff;color:#1d4ed8;" onclick="hideVehicleInfoTooltip(); openVehicleInfoModal(${idx})">车辆信息</button>
               </span>
-              <button class="btn btn-danger" type="button" style="padding:3px 8px;font-size:11.5px;" onclick="deleteVehicle(${idx})" ${busyOrd ? 'disabled title="订单进行中不可删除"' : ''}>删除</button>
+              <button class="btn btn-danger" type="button" style="padding:3px 8px;font-size:11.5px;" onclick="deleteVehicle(${idx})" ${openOrd ? `disabled title="${busyOrd ? '订单进行中不可删除' : '仍有未完成订单使用该车辆，不可删除'}"` : ''}>删除</button>
             </div>
           </div>
         `;
@@ -3437,9 +3446,11 @@
       `;
     }
 
-    function statusBadgeHtml(status) {
+    function statusBadgeHtml(order) {
+      const status = order?.status;
       if (status === 'COMPLETED') return `<span class="status-badge st-done">已完成</span>`;
       if (status === 'IN_PROGRESS') return `<span class="status-badge st-progress">进行中（占用车/司机）</span>`;
+      if (order?.orderType === 'REGULAR') return `<span class="status-badge st-assigned">已指派（未开始 · 不占用）</span>`;
       return `<span class="status-badge st-assigned">已指派（占用车/司机）</span>`;
     }
 
@@ -3457,7 +3468,7 @@
             <div>
               <strong>${escapeHtml(o.lineName)}</strong>
               <span style="font-size:12px;color:var(--muted);">[${o.orderType === 'TEMP' ? '临时单' : '常规单'} · v${o.version || 1}]</span>
-              ${statusBadgeHtml(o.status)}
+              ${statusBadgeHtml(o)}
             </div>
             <div style="display:flex;gap:6px;">
               <button class="btn" type="button" onclick="openOrderForEdit('${escapeAttr(o.id)}')">修改订单</button>
@@ -3519,7 +3530,7 @@
             <div>
               <strong>${escapeHtml(o.lineName)}</strong>
               <span style="font-size:12px;color:var(--muted);">[${o.orderType === 'TEMP' ? '临时单' : '常规单'}]</span>
-              ${statusBadgeHtml(o.status)}
+              ${statusBadgeHtml(o)}
             </div>
             <div style="display:flex;gap:6px;">
               <button class="btn" type="button" onclick="openOrderForEdit('${escapeAttr(o.id)}')">修改订单</button>
