@@ -645,7 +645,7 @@
     function renderWorkspace() {
       if (!state || !currentDriver) return;
       document.getElementById('driverSubInfo').textContent =
-        `${currentDriver.name} · ${currentDriver.phone || ''}`;
+        `${currentDriver.name} · ${currentDriver.phone || ''} · 司机端 v5.11`;
 
       const workspace = document.getElementById('taskWorkspace');
       const order = getDriverNearestOrder(currentDriver.id);
@@ -667,6 +667,7 @@
       }
 
       const stops = order.stops || [];
+      const memberMap = new Map((state.members || []).map(m => [m.id, m]));
       const stopsHtml = stops.length === 0
         ? `<div class="card" style="text-align:center;color:var(--muted);">当前订单暂无乘客站点</div>`
         : stops.map((s, idx) => {
@@ -674,7 +675,8 @@
             const destLabel = s.destinationName || order.destinationName || '';
             const telHref = buildTelHref(s.phone);
             const navHref = buildNavHref(stopAddr);
-            const noteText = [s.specialNeeds, s.notes].filter(Boolean).join('；');
+            const mem = memberMap.get(s.memberId) || {};
+            const noteText = [s.specialNeeds || mem.specialNeeds, s.notes || mem.notes].filter(Boolean).join('；');
             return `
               <div class="stop-card">
                 <div class="stop-title">#${idx + 1} ${escapeHtml(s.name)}</div>
