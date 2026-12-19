@@ -645,7 +645,7 @@
     function renderWorkspace() {
       if (!state || !currentDriver) return;
       document.getElementById('driverSubInfo').textContent =
-        `${currentDriver.name} · ${currentDriver.phone || ''} · 司机端 v5.13`;
+        `${currentDriver.name} · ${currentDriver.phone || ''} · 司机端 v5.14`;
 
       const workspace = document.getElementById('taskWorkspace');
       const order = getDriverNearestOrder(currentDriver.id);
@@ -668,28 +668,26 @@
 
       const stops = order.stops || [];
       const memberMap = new Map((state.members || []).map(m => [m.id, m]));
-      const stopsHtml = stops.length === 0
-        ? `<div class="card" style="text-align:center;color:var(--muted);">当前订单暂无乘客站点</div>`
-        : stops.map((s, idx) => {
+      const renderStopCard = (s, idx, displayNo, isTemp) => {
             const stopAddr = s.address || order.destinationAddress || '';
             const destLabel = s.destinationName || order.destinationName || '';
             const telHref = buildTelHref(s.phone);
             const navHref = buildNavHref(stopAddr);
             const mem = memberMap.get(s.memberId) || {};
             // 临时订单只带姓名与电话，不显示特殊需求/备注；常规订单显示（站点自带优先，缺失用会员资料补）
-            const noteText = order.orderType === 'TEMP'
+            const noteText = isTemp
               ? ''
               : [s.specialNeeds || mem.specialNeeds, s.notes || mem.notes].filter(Boolean).join('；');
             return `
               <div class="stop-card">
-                <div class="stop-title">#${idx + 1} ${escapeHtml(s.name)}</div>
+                <div class="stop-title">#${displayNo} ${escapeHtml(s.name)}</div>
                 <div class="stop-meta"><strong>电话：</strong>${escapeHtml(s.phone || '-')}</div>
-                ${destLabel ? `<div class="stop-meta"><strong>目的地：</strong>${escapeHtml(destLabel)}</div>` : ''}
-                <div class="stop-meta"><strong>地址：</strong>${escapeHtml(stopAddr || '-')}</div>
+                ${isTemp ? '' : `${destLabel ? `<div class="stop-meta"><strong>目的地：</strong>${escapeHtml(destLabel)}</div>` : ''}
+                <div class="stop-meta"><strong>地址：</strong>${escapeHtml(stopAddr || '-')}</div>`}
                 ${noteText ? `<div class="stop-note">${escapeHtml(noteText)}</div>` : ''}
                 <div class="four-btn-grid">
                   <a class="quick-btn call-btn ${telHref ? '' : 'disabled'}" href="${escapeAttr(telHref || '#')}">📞 一键呼叫</a>
-                  <a class="quick-btn ${navHref ? '' : 'disabled'}" href="${escapeAttr(navHref || '#')}" target="_blank" rel="noopener noreferrer">🧭 一键导航</a>
+                  ${isTemp ? '' : `<a class="quick-btn ${navHref ? '' : 'disabled'}" href="${escapeAttr(navHref || '#')}" target="_blank" rel="noopener noreferrer">🧭 一键导航</a>`}
                   <button type="button" class="action-btn ${s.pickedUp ? 'done' : ''}" onclick="toggleStopFlag('${escapeAttr(order.id)}', ${idx}, 'pickedUp')">
                     ${s.pickedUp ? '✓ 已接送' : '确认已接送'}
                   </button>
@@ -699,7 +697,39 @@
                 </div>
               </div>
             `;
-          }).join('');
+          };
+
+      const stopsHtml = stops.length === 0
+        ? `<div class="card" style="text-align:center;color:var(--muted);">当前订单暂无乘客站点</div>`
+        : order.orderType === 'TEMP'
+          ? (() => {
+              // 临时订单按站点分组：站点卡片显示目的地与地址（导航一次），会员卡只显示姓名与电话
+              const groups = [];
+              const groupMap = new Map();
+              stops.forEach((s, idx) => {
+                const key = s.stopIndex ? `idx-${s.stopIndex}` : `dest-${s.destinationName || ''}|${s.address || ''}`;
+                if (!groupMap.has(key)) {
+                  const g = { stopIndex: s.stopIndex || (groups.length + 1), destinationName: s.destinationName || order.destinationName || '', address: s.address || order.destinationAddress || '', items: [] };
+                  groupMap.set(key, g);
+                  groups.push(g);
+                }
+                groupMap.get(key).items.push({ s, idx });
+              });
+              return groups.map(g => {
+                const navHref = buildNavHref(g.address);
+                return `
+                  <div class="stop-card" style="background:#f8fafc;">
+                    <div class="stop-title">站点 #${g.stopIndex}${g.destinationName ? ' · ' + escapeHtml(g.destinationName) : ''}</div>
+                    <div class="stop-meta"><strong>地址：</strong>${escapeHtml(g.address || '-')}</div>
+                    <div style="margin-top:10px;">
+                      <a class="quick-btn ${navHref ? '' : 'disabled'}" href="${escapeAttr(navHref || '#')}" target="_blank" rel="noopener noreferrer">🧭 一键导航（本站点）</a>
+                    </div>
+                  </div>
+                  ${g.items.map((it, i) => renderStopCard(it.s, it.idx, i + 1, true)).join('')}
+                `;
+              }).join('');
+            })()
+          : stops.map((s, idx) => renderStopCard(s, idx, idx + 1, false)).join('');
 
       const statusText = order.status === 'IN_PROGRESS' ? '进行中' : '已指派';
       const typeText = order.orderType === 'TEMP' ? '临时订单' : '常规订单';
