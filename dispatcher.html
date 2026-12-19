@@ -884,16 +884,16 @@
               <div class="form-group">
                 <label for="newRegAutoSendMode">发单模式</label>
                 <select class="select" style="padding:6px 8px;font-size:12.5px;" id="newRegAutoSendMode" onchange="toggleNewRegAutoTimeInput()">
-                  <option value="auto" selected>定时自动发送</option>
-                  <option value="manual">取消自动发送（改为手动发送）</option>
+                  <option value="auto">定时自动发送</option>
+                  <option value="manual" selected>取消自动发送（改为手动发送）</option>
                 </select>
               </div>
             </div>
-            <div class="form-group" id="newRegAutoTimeGroup" style="max-width:220px;">
+            <div class="form-group" id="newRegAutoTimeGroup" style="max-width:220px;display:none;">
               <label for="newRegAutoSendTime">自动发送订单时间</label>
               <input type="time" class="input input-sm" id="newRegAutoSendTime" value="17:00" />
             </div>
-            <div class="form-group" id="newRegAutoDaysGroup">
+            <div class="form-group" id="newRegAutoDaysGroup" style="display:none;">
               <label>自动发单日（按接送日期）</label>
               <div style="display:flex;gap:10px;flex-wrap:wrap;font-size:13px;">
                 <label style="display:flex;align-items:center;gap:3px;"><input type="checkbox" class="newRegAutoDay" value="1" checked />周一</label>
@@ -1236,7 +1236,7 @@
 
     function normalizeRegularRoute(r, today = getDateStrOffset(0)) {
       const tripType = r.tripType === 'dropoff' ? 'dropoff' : 'pickup';
-      const autoSendEnabled = typeof r.autoSendEnabled === 'boolean' ? r.autoSendEnabled : true;
+      const autoSendEnabled = typeof r.autoSendEnabled === 'boolean' ? r.autoSendEnabled : false; // 缺省为手动发送
       const autoSendTime = r.autoSendTime || getDefaultAutoSendTime(tripType);
       const stops = Array.isArray(r.stops)
         ? r.stops.map(s => Object.assign({}, s, { paused: Boolean(s && s.paused) }))
@@ -2301,7 +2301,7 @@
     }
 
     function toggleNewRegAutoTimeInput() {
-      const mode = document.getElementById('newRegAutoSendMode')?.value || 'auto';
+      const mode = document.getElementById('newRegAutoSendMode')?.value || 'manual';
       const grp = document.getElementById('newRegAutoTimeGroup');
       if (grp) grp.style.display = mode === 'auto' ? 'block' : 'none';
       const daysGrp = document.getElementById('newRegAutoDaysGroup');
@@ -2608,7 +2608,7 @@
       const departureTime = document.getElementById('newRegTime').value || '08:00';
       const vehicleNo = document.getElementById('newRegVehicle').value || state.vehicles[0] || '';
       const assignedDriverId = document.getElementById('newRegDriver').value || state.drivers[0]?.id || '';
-      const autoSendEnabled = (document.getElementById('newRegAutoSendMode')?.value || 'auto') === 'auto';
+      const autoSendEnabled = (document.getElementById('newRegAutoSendMode')?.value || 'manual') === 'auto';
       const autoSendTime = document.getElementById('newRegAutoSendTime')?.value || '17:00';
       const autoSendDays = autoSendEnabled
         ? Array.from(document.querySelectorAll('.newRegAutoDay:checked')).map(el => Number(el.value))
