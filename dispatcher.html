@@ -2561,6 +2561,7 @@
                   <button class="btn ${isEditing ? 'btn-editing-active' : ''}" type="button" style="padding:5px 10px;font-size:12px;" onclick="startEditRegularRoute('${escapeAttr(reg.id)}')" ${isEditing ? 'disabled' : ''}>编辑</button>
                   <button class="btn btn-success" type="button" style="padding:5px 10px;font-size:12px;" onclick="saveRegularRouteDetail('${escapeAttr(reg.id)}')" ${isEditing ? '' : 'disabled'}>保存</button>
                   <button class="btn btn-primary" type="button" style="padding:5px 10px;font-size:12px;" onclick="manualSendRegularRoute('${escapeAttr(reg.id)}')">手动发送订单</button>
+                  <button class="btn btn-danger" type="button" style="padding:5px 10px;font-size:12px;" onclick="deleteRegularRoute('${escapeAttr(reg.id)}')">删除线路</button>
                 </div>
               </div>
               <div class="grid-4-compact" style="margin-bottom:8px;">
@@ -2637,6 +2638,15 @@
     }
 
     async function deleteRegularRoute(regId) {
+      const reg = (state.regularRoutes || []).find(r => r.id === regId);
+      if (!reg) return;
+      const stopCount = (reg.stops || []).length;
+      const openOrders = (state.orders || []).filter(o => o.regularRouteId === regId && o.status !== 'COMPLETED').length;
+      let confirmMsg = `确定删除常规线路「${reg.lineName || '未命名线路'}」吗？\n该线路有 ${stopCount} 名会员，删除后不可恢复。`;
+      if (openOrders > 0) {
+        confirmMsg += `\n注意：该线路还有 ${openOrders} 张未完成订单，删除线路不会取消这些已发送订单，请先确认是否需要保留。`;
+      }
+      if (!confirm(confirmMsg)) return;
       state.regularRoutes = (state.regularRoutes || []).filter(r => r.id !== regId);
       expandedRegularIds.delete(regId);
       editingRegularIds.delete(regId);
