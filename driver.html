@@ -645,7 +645,7 @@
     function renderWorkspace() {
       if (!state || !currentDriver) return;
       document.getElementById('driverSubInfo').textContent =
-        `${currentDriver.name} · ${currentDriver.phone || ''} · 司机端 v5.11`;
+        `${currentDriver.name} · ${currentDriver.phone || ''} · 司机端 v5.13`;
 
       const workspace = document.getElementById('taskWorkspace');
       const order = getDriverNearestOrder(currentDriver.id);
@@ -676,7 +676,10 @@
             const telHref = buildTelHref(s.phone);
             const navHref = buildNavHref(stopAddr);
             const mem = memberMap.get(s.memberId) || {};
-            const noteText = [s.specialNeeds || mem.specialNeeds, s.notes || mem.notes].filter(Boolean).join('；');
+            // 临时订单只带姓名与电话，不显示特殊需求/备注；常规订单显示（站点自带优先，缺失用会员资料补）
+            const noteText = order.orderType === 'TEMP'
+              ? ''
+              : [s.specialNeeds || mem.specialNeeds, s.notes || mem.notes].filter(Boolean).join('；');
             return `
               <div class="stop-card">
                 <div class="stop-title">#${idx + 1} ${escapeHtml(s.name)}</div>
