@@ -566,7 +566,7 @@
       hasPendingNotification = Boolean(nearest && curSig !== ackSig);
     }
 
-    function acknowledgeAndRefresh() {
+    function acknowledgeAndRefresh(toastMsg) {
       if (currentDriver) {
         const nearest = getDriverNearestOrder(currentDriver.id);
         try {
@@ -575,7 +575,22 @@
       }
       hasPendingNotification = false;
       renderWorkspace();
-      showToast('已刷新路线，可继续执行接送或完成订单');
+      if (toastMsg !== '') showToast(toastMsg || '已刷新路线，可继续执行接送或完成订单');
+    }
+
+    async function refreshRoute(toastMsg) {
+      try {
+        state = await loadCloudState();
+      } catch (_) {
+        return showToast('路线刷新失败，请检查网络后重试');
+      }
+      if (currentDriver?.phone) {
+        const entry = findDriverEntryByPhone(currentDriver.phone);
+        currentDriverIndex = entry.index;
+        currentDriver = entry.driver;
+      }
+      checkNotificationState();
+      acknowledgeAndRefresh(toastMsg);
     }
 
     async function startOrder(orderId) {
@@ -616,11 +631,10 @@
       if (!order || !order.stops || !order.stops[stopIdx]) return;
       if (order.status === 'COMPLETED') return showToast('订单已完成，不可修改站点');
       const targetName = order.stops[stopIdx].name;
-      let nextVal = false;
+      const nextVal = !order.stops[stopIdx][field];
       await saveDriverOrderNode(orderId, (ord) => {
         if (ord.status === 'COMPLETED' || !ord.stops || !ord.stops[stopIdx]) return false;
         const st = ord.stops[stopIdx];
-        nextVal = !st[field];
         st[field] = nextVal;
         st.updatedAt = new Date().toISOString();
         if (field === 'pickedUp') {
@@ -628,8 +642,11 @@
         }
         return true;
       }, field === 'pickedUp'
-        ? (nextVal ? `已确认「${targetName}」已接送，调度端已同步` : `已取消「${targetName}」已接送状态`)
+        ? (nextVal ? '' : `已取消「${targetName}」已接送状态`)
         : '已更新送餐状态');
+      if (field === 'pickedUp' && nextVal) {
+        await refreshRoute('');
+      }
     }
 
     function buildTelHref(phone) {
@@ -645,7 +662,7 @@
     function renderWorkspace() {
       if (!state || !currentDriver) return;
       document.getElementById('driverSubInfo').textContent =
-        `${currentDriver.name} · ${currentDriver.phone || ''} · 司机端 v5.14`;
+        `${currentDriver.name} · ${currentDriver.phone || ''} · 司机端 v5.16`;
 
       const workspace = document.getElementById('taskWorkspace');
       const order = getDriverNearestOrder(currentDriver.id);
@@ -875,16 +892,7 @@
       }
     });
 
-    document.getElementById('refreshBtn').addEventListener('click', async () => {
-      state = await loadCloudState();
-      if (currentDriver?.phone) {
-        const entry = findDriverEntryByPhone(currentDriver.phone);
-        currentDriverIndex = entry.index;
-        currentDriver = entry.driver;
-      }
-      checkNotificationState();
-      acknowledgeAndRefresh();
-    });
+    document.getElementById('refreshBtn').addEventListener('click', () => refreshRoute());
 
     function closeDrvChangePwdModal() {
       document.getElementById('drvChangePwdModal').classList.remove('open');
