@@ -662,7 +662,7 @@
     function renderWorkspace() {
       if (!state || !currentDriver) return;
       document.getElementById('driverSubInfo').textContent =
-        `${currentDriver.name} · ${currentDriver.phone || ''} · 司机端 v5.16`;
+        `${currentDriver.name} · ${currentDriver.phone || ''} · 司机端 v5.17`;
 
       const workspace = document.getElementById('taskWorkspace');
       const order = getDriverNearestOrder(currentDriver.id);
