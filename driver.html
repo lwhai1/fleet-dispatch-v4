@@ -365,6 +365,212 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
   <script src="./firebase-config.js"></script>
   <script>
+    /* ===== v5.18 中英文界面切换（词典 + t() + DOM 翻译层，不改业务逻辑与数据） ===== */
+    (function () {
+      var I18N_EN = {"一键呼叫": "Tap to Call", "一键导航": "One-tap navigation", "一键导航（本站点）": "One-tap Navigation (this stop)", "不能开始：车辆/司机已有未完成的订单「": "Cannot start: the vehicle/driver already has an unfinished order \"", "两次输入的密码不一致。": "The two passwords do not match.", "两次输入的密码不一致，请重新输入。": "The two passwords do not match. Please enter them again.", "个乘客站点（按顺序依次执行）": " passenger stop(s) (served in order)", "中填入新建测试项目的真实 Firebase 配置。": " enter the real Firebase configuration for the new test project.", "临时订单": "Temporary Order", "例如：713": "E.g.: 713", "保存中": "Saving...", "修改司机登录密码": "Change driver login password", "修改失败（若登录时间较长请先退出重登）：": "Update failed (if you have been logged in for a long time, please log out and log in again):", "修改密码": "Change Password", "关闭": "Close", "再次输入密码": "Enter password again", "刷新路线": "Refresh Route", "取消": "Cancel", "司机手机号": "Driver phone number", "司机端": "Driver Side", "司机端 v5": "Driver v5", "司机端任务清单": "Driver task list", "司机端登录": "Driver Login", "司机：": "Driver: ", "地址：": "Address: ", "完成订单": "Complete order", "密码已修改成功": "Password changed successfully", "密码至少需要 6 位字符。": "Password must be at least 6 characters.", "密码设置成功，已登录司机端": "Password set. Signed in to the driver side", "已刷新路线，可继续执行接送或完成订单": "Route refreshed. You can continue pickups/dropoffs or complete the order.", "已取消「": "Cancelled: \"", "已指派": "Assigned", "已接送": "Pickup/dropoff done", "已接送状态": "Completed pickup/dropoff", "已更新送餐状态": "Meal delivery status updated", "已登录": "Logged in", "已登录司机端": "Logged in to driver page", "常规订单": "Regular Order", "开始时间：": "Start time:", "开始订单": "Start Order", "当前暂无待执行的最近订单": "No upcoming order to run right now", "当前订单暂无乘客站点": "This order has no passenger stops yet", "收到调度新派单或订单变更！请点击「刷新路线」同步最新任务后再进行操作。": "New dispatch assignment or order change received! Tap \"Refresh route\" to sync the latest tasks before continuing.", "新密码（至少 6 位）": "New password (at least 6 characters)", "日期与发车时间：": "Date and departure time:", "未命名线路": "Unnamed route", "未找到对应订单": "Order not found", "未指定": "Not assigned", "电话：": "Phone: ", "登录": "Log In", "登录失败：请检查手机号或密码（": "Login failed: check your phone number or password (", "登录密码": "Login Password", "目的地：": "Destination: ", "确认修改": "Confirm changes", "确认已接送": "Confirm picked up/dropped off", "确认新密码": "Confirm new password", "站点": "Stop", "站点数量：共": "Stops: ", "结束时间：": "End time: ", "若有新订单派发，收到通知后点击「刷新路线」。": "If a new order is dispatched, tap “Refresh Route” after you get the notification.", "订单已完成，不可修改站点": "Order completed; stops cannot be edited", "订单已完成，已记录起止时间并释放车辆/司机": "Order completed. Start and end times recorded; vehicle/driver released", "订单已开始（进行中），已记录开始时间": "Order started (in progress); start time recorded", "认证错误": "Authentication error", "设置中": "Setting up", "设置密码失败：": "Failed to set password:", "设置密码并登录": "Set Password and Log In", "该司机账号已停用，请联系调度员。": "This driver account has been disabled. Please contact the dispatcher.", "该手机号不在已启用的司机名单中。": "This phone number is not on the active driver list.", "该手机号已设置过密码，请切换为“返回普通密码登录”输入原有密码。": "This phone number already has a password. Switch to “Back to Password Login” and enter your existing password.", "该手机号未录入司机名单，请联系调度员添加。": "This phone number is not on the driver list. Please ask the dispatcher to add it.", "该账号不在已启用的司机名单中，无法登录司机端。": "This account is not on the enabled driver list and cannot log in to the driver app.", "请先在 firebase": "Please first in firebase", "请先完成该单再开始本单": "Please complete that order before starting this one", "请再次输入新密码": "Re-enter new password", "请设置密码": "Please set a password", "请输入密码": "Enter password", "请输入新密码": "Please enter a new password", "请输入有效的司机手机号。": "Please enter a valid driver phone number.", "读取云端数据失败（": "Failed to load cloud data (", "路线刷新失败，请检查网络后重试": "Failed to refresh route. Please check your network and try again", "车辆：": "Vehicle: ", "输入已录入司机名单的手机号；若为首次登录，可切换为设置自己的密码。支持与调度员端多窗口/多标签页同时在线。": "Enter the phone number on the driver roster. For first-time login, switch to set your own password. Supports staying online in multiple windows/tabs alongside the dispatcher page.", "返回普通密码登录": "Back to password login", "进行中": "In progress", "退出登录": "Log out", "错误": "Error", "餐食已送达": "Meal delivered", "首次登录 / 设置新密码": "First login / Set new password", "首次登录 · 设置新密码（至少6位）": "First login · Set a new password (at least 6 characters)", "验证中": "Verifying"};
+      var I18N = { zh: {}, en: I18N_EN };
+      Object.keys(I18N_EN).forEach(function (k) { I18N.zh[k] = k; });
+      I18N.zh.fleetSummary = '🚗 车辆 {vFree}空闲/{vBusy}占用 · 👨‍✈️ 司机 {dFree}空闲/{dBusy}占用{conflict}';
+      I18N.en.fleetSummary = '🚗 Vehicles {vFree} free / {vBusy} busy · 👨‍✈️ Drivers {dFree} free / {dBusy} busy{conflict}';
+      I18N.zh.fleetConflict = ' · ⚠占用冲突';
+      I18N.en.fleetConflict = ' · ⚠ Conflict';
+      I18N.zh.expand = '▾ 展开';
+      I18N.en.expand = '▾ Expand';
+      I18N.zh.collapse = '▴ 收起';
+      I18N.en.collapse = '▴ Collapse';
+
+      var fleetLang = 'zh';
+      try { fleetLang = localStorage.getItem('fleetLang') === 'en' ? 'en' : 'zh'; } catch (e) {}
+      window.getFleetLang = function () { return fleetLang; };
+      window.fleetLocale = function () { return fleetLang === 'en' ? 'en-US' : 'zh-CN'; };
+      window.t = function (key, vars) {
+        var s = (I18N[fleetLang] && I18N[fleetLang][key]) || key;
+        if (vars) Object.keys(vars).forEach(function (k) { s = s.split('{' + k + '}').join(String(vars[k])); });
+        return s;
+      };
+
+      var phraseKeys = Object.keys(I18N_EN)
+        .filter(function (k) { return k.length >= 3; })
+        .sort(function (a, b) { return b.length - a.length; });
+      var HAS_ZH = /[\u4e00-\u9fff]/;
+
+      function translateText(str) {
+        if (fleetLang !== 'en' || !str || !HAS_ZH.test(str)) return str;
+        var trimmed = str.trim();
+        if (I18N_EN[trimmed]) return str.replace(trimmed, I18N_EN[trimmed]);
+        var out = str;
+        var replaced = false;
+        for (var i = 0; i < phraseKeys.length; i++) {
+          var k = phraseKeys[i];
+          if (out.indexOf(k) !== -1) { out = out.split(k).join(I18N_EN[k]); replaced = true; }
+        }
+        if (replaced) {
+          out = out.replace(/」吗？/g, '"?').replace(/吗？/g, '?')
+            .replace(/「/g, '"').replace(/」/g, '"')
+            .replace(/（/g, ' (').replace(/）/g, ')')
+            .replace(/：/g, ': ').replace(/，/g, ', ').replace(/。/g, '. ')
+            .replace(/；/g, '; ').replace(/、/g, ', ');
+        }
+        out = out
+          .replace(/(\d+)\s*人/g, '$1 people')
+          .replace(/(\d+)\s*单/g, '$1 orders')
+          .replace(/(\d+)\s*站/g, '$1 stops')
+          .replace(/(\d+)\s*位/g, '$1 people')
+          .replace(/(\d+)\s*条/g, '$1 ')
+          .replace(/(\d+)\s*辆/g, '$1 vehicles')
+          .replace(/(\d+)\s*分钟/g, '$1 min')
+          .replace(/上午/g, 'AM').replace(/下午/g, 'PM')
+          .replace(/周一至周五/g, 'Mon-Fri')
+          .replace(/周一/g, 'Mon').replace(/周二/g, 'Tue').replace(/周三/g, 'Wed')
+          .replace(/周四/g, 'Thu').replace(/周五/g, 'Fri').replace(/周六/g, 'Sat').replace(/周日/g, 'Sun')
+          .replace(/星期一/g, 'Monday').replace(/星期二/g, 'Tuesday').replace(/星期三/g, 'Wednesday')
+          .replace(/星期四/g, 'Thursday').replace(/星期五/g, 'Friday').replace(/星期六/g, 'Saturday').replace(/星期天|星期日/g, 'Sunday');
+        return out;
+      }
+      window.translateUiText = translateText;
+
+      var origText = new WeakMap();
+      var lastSet = new WeakMap();
+      var origAttr = new WeakMap();
+
+      function processTextNode(node) {
+        var cur = node.nodeValue;
+        if (!cur) return;
+        var orig = origText.get(node);
+        if (orig === undefined || (cur !== orig && cur !== lastSet.get(node))) {
+          orig = cur;
+          origText.set(node, orig);
+        }
+        if (!HAS_ZH.test(orig)) return;
+        var next = fleetLang === 'en' ? translateText(orig) : orig;
+        if (next !== cur) { lastSet.set(node, next); node.nodeValue = next; }
+      }
+
+      function processAttrs(el) {
+        ['placeholder', 'title'].forEach(function (attr) {
+          var cur = el.getAttribute && el.getAttribute(attr);
+          if (cur == null) return;
+          var store = origAttr.get(el) || {};
+          if (store[attr] === undefined || (cur !== store[attr] && cur !== store[attr + '__set'])) {
+            store[attr] = cur;
+          }
+          var orig = store[attr];
+          if (HAS_ZH.test(orig)) {
+            var next = fleetLang === 'en' ? translateText(orig) : orig;
+            store[attr + '__set'] = next;
+            if (next !== cur) el.setAttribute(attr, next);
+          }
+          origAttr.set(el, store);
+        });
+      }
+
+      function applyI18n(root) {
+        root = root || document.body;
+        if (!root) return;
+        var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+          acceptNode: function (n) {
+            var p = n.parentElement;
+            if (!p) return NodeFilter.FILTER_REJECT;
+            var tag = p.tagName;
+            if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'TEXTAREA') return NodeFilter.FILTER_REJECT;
+            if (p.closest && p.closest('.lang-toggle')) return NodeFilter.FILTER_REJECT;
+            return NodeFilter.FILTER_ACCEPT;
+          }
+        });
+        var nodes = [];
+        while (walker.nextNode()) nodes.push(walker.currentNode);
+        nodes.forEach(processTextNode);
+        if (root.querySelectorAll) {
+          root.querySelectorAll('[placeholder],[title]').forEach(processAttrs);
+          if (root.getAttribute && (root.hasAttribute('placeholder') || root.hasAttribute('title'))) processAttrs(root);
+        }
+      }
+      window.applyI18n = applyI18n;
+
+      var origTitle = document.title;
+      function applyTitle() {
+        document.title = fleetLang === 'en' ? translateText(origTitle) : origTitle;
+      }
+
+      function refreshToggleButtons() {
+        document.querySelectorAll('.lang-toggle button').forEach(function (b) {
+          b.classList.toggle('on', b.getAttribute('data-lang') === fleetLang);
+        });
+      }
+
+      window.setFleetLang = function (lang) {
+        fleetLang = lang === 'en' ? 'en' : 'zh';
+        try { localStorage.setItem('fleetLang', fleetLang); } catch (e) {}
+        document.documentElement.lang = fleetLang === 'en' ? 'en' : 'zh-CN';
+        refreshToggleButtons();
+        applyTitle();
+        applyI18n(document.body);
+        if (typeof window.renderFleetStatusStrip === 'function') {
+          try { window.renderFleetStatusStrip(); } catch (e) {}
+          applyI18n(document.body);
+        }
+      };
+
+      ['confirm', 'alert'].forEach(function (name) {
+        var orig = window[name];
+        window[name] = function (msg) { return orig.call(window, translateText(String(msg == null ? '' : msg))); };
+      });
+      var origPrompt = window.prompt;
+      window.prompt = function (msg, def) { return origPrompt.call(window, translateText(String(msg == null ? '' : msg)), def); };
+
+      function injectToggle() {
+        if (!document.getElementById('langToggleStyle')) {
+          var st = document.createElement('style');
+          st.id = 'langToggleStyle';
+          st.textContent = '.lang-toggle{display:inline-flex;border:1px solid var(--border,#d1d5db);border-radius:999px;overflow:hidden;flex-shrink:0}'
+            + '.lang-toggle button{border:0;background:var(--surface-muted,#f3f4f6);color:var(--muted,#6b7280);padding:5px 13px;font-size:12.5px;cursor:pointer;font-weight:600}'
+            + '.lang-toggle button.on{background:var(--accent,#2563eb);color:#fff}';
+          document.head.appendChild(st);
+        }
+        document.querySelectorAll('.topbar, .auth-card').forEach(function (bar) {
+          if (bar.querySelector('.lang-toggle')) return;
+          var div = document.createElement('div');
+          div.className = 'lang-toggle';
+          div.innerHTML = '<button type="button" data-lang="zh">中文</button><button type="button" data-lang="en">EN</button>';
+          div.querySelectorAll('button').forEach(function (b) {
+            b.addEventListener('click', function () { window.setFleetLang(b.getAttribute('data-lang')); });
+          });
+          if (bar.classList.contains('auth-card')) {
+            div.style.cssText = 'position:absolute;top:12px;right:12px;';
+            if (getComputedStyle(bar).position === 'static') bar.style.position = 'relative';
+            bar.appendChild(div);
+          } else {
+            bar.appendChild(div);
+          }
+        });
+        refreshToggleButtons();
+      }
+
+      var observer = new MutationObserver(function (mutations) {
+        if (fleetLang !== 'en') return;
+        mutations.forEach(function (m) {
+          if (m.type === 'characterData') processTextNode(m.target);
+          else if (m.type === 'attributes') processAttrs(m.target);
+          else m.addedNodes.forEach(function (n) {
+            if (n.nodeType === 3) processTextNode(n);
+            else if (n.nodeType === 1) applyI18n(n);
+          });
+        });
+      });
+
+      function init() {
+        injectToggle();
+        document.documentElement.lang = fleetLang === 'en' ? 'en' : 'zh-CN';
+        applyTitle();
+        if (fleetLang === 'en') applyI18n(document.body);
+        observer.observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['placeholder', 'title'] });
+      }
+      if (document.body) init();
+      else document.addEventListener('DOMContentLoaded', init);
+    })();
+
+  </script>
+  <script>
     const SYNC = window.FleetDispatchConfig || window.FleetTestSync || {};
     const DB_ROOT_PATH = SYNC.DB_ROOT_PATH || 'fleetDispatchV4';
     const ROLE_APP_NAME = 'fleet_v4_driver_app';
@@ -412,7 +618,7 @@
       if (!isoStr) return '-';
       const d = new Date(isoStr);
       if (Number.isNaN(d.getTime())) return String(isoStr);
-      return d.toLocaleString('zh-CN');
+      return d.toLocaleString(fleetLocale());
     }
 
     function ensureFirebaseReady() {
@@ -662,7 +868,7 @@
     function renderWorkspace() {
       if (!state || !currentDriver) return;
       document.getElementById('driverSubInfo').textContent =
-        `${currentDriver.name} · ${currentDriver.phone || ''} · 司机端 v5.17`;
+        `${currentDriver.name} · ${currentDriver.phone || ''} · 司机端 v5.18`;
 
       const workspace = document.getElementById('taskWorkspace');
       const order = getDriverNearestOrder(currentDriver.id);

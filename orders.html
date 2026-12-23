@@ -284,6 +284,212 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
   <script src="./firebase-config.js"></script>
   <script>
+    /* ===== v5.18 中英文界面切换（词典 + t() + DOM 翻译层，不改业务逻辑与数据） ===== */
+    (function () {
+      var I18N_EN = {"上一页": "Previous", "下一页": "Next", "中填入新 Firebase 项目的配置。": " and enter the new Firebase project configuration there.", "临时单": "Temporary", "临时订单": "Temporary Order", "乘客明细": "Passenger details", "全部状态": "All Statuses", "全部类型": "All types", "全部订单记录": "All order records", "全部订单记录 · 历史查询与导出": "All Order Records · History Search & Export", "共 0 条": "0 records in total", "共匹配": "Total matches: ", "关键词搜索": "Keyword search", "分钟": " min", "删除记录": "Delete Record", "刷新记录": "Refresh records", "发车时间": "Departure time", "司机": "Driver", "地址": "Address", "导出 CSV": "Export CSV", "小时": " hours", "已保存起止时间": "Start/end times saved", "已删除订单记录": "Order record deleted", "已刷新": "Refreshed", "已匹配": "Matched", "已完成": "Completed", "已导出": "Exported", "已指派": "Assigned", "已接送": "Pickup/dropoff done", "已连接": "Connected", "常规单": "Regular order", "常规订单": "Regular Order", "开始日期": "Start date", "开始时间": "Start time", "开始：": "Start:", "当前筛选条件下没有可导出的订单": "No orders to export under the current filters", "排班日期": "Schedule Date", "暂无符合条件的订单记录。": "No order records match the criteria.", "最近同步：": "Last synced: ", "未接送": "Pending pickup/dropoff", "条订单": " order(s)", "条记录": " record(s)", "查询": "Search", "状态": "Status", "登录失败：": "Login failed:", "登录密码": "Login Password", "登录并查看记录": "Log in and view records", "目的地": "Destination", "确定要删除该条订单记录吗？": "Are you sure you want to delete this order record?", "第": "Page ", "第 1 / 1 页": "Page 1 / 1", "管理员邮箱": "Admin email", "管理员：": "Admin: ", "类型": "Type", "线路名称": "Route name", "线路名称 / 目的地 / 司机 / 车辆": "Route name / Destination / Driver / Vehicle", "结束日期": "End date", "结束时间": "End Time", "结束时间不能早于开始时间": "End time cannot be earlier than start time", "结束：": "End:", "订单ID": "Order ID", "订单不存在": "Order does not exist", "订单开始时间": "Order start time", "订单总时长": "Total order duration", "订单状态": "Order Status", "订单类型": "Order type", "订单结束时间": "Order end time", "订单记录查询 · 管理员登录": "Order History Search · Admin Login", "认证错误": "Authentication error", "请使用已启用的管理员账号登录以查询与导出全部历史订单。": "Please log in with an enabled admin account to search and export all order history.", "请先在 firebase": "Please first in firebase", "车辆": "Vehicle", "返回调度工作台": "Back to Dispatch Console", "进行中": "In progress", "退出登录": "Log out", "非启用的管理员账号，禁止访问。": "This admin account is not active. Access denied.", "页": " page(s)"};
+      var I18N = { zh: {}, en: I18N_EN };
+      Object.keys(I18N_EN).forEach(function (k) { I18N.zh[k] = k; });
+      I18N.zh.fleetSummary = '🚗 车辆 {vFree}空闲/{vBusy}占用 · 👨‍✈️ 司机 {dFree}空闲/{dBusy}占用{conflict}';
+      I18N.en.fleetSummary = '🚗 Vehicles {vFree} free / {vBusy} busy · 👨‍✈️ Drivers {dFree} free / {dBusy} busy{conflict}';
+      I18N.zh.fleetConflict = ' · ⚠占用冲突';
+      I18N.en.fleetConflict = ' · ⚠ Conflict';
+      I18N.zh.expand = '▾ 展开';
+      I18N.en.expand = '▾ Expand';
+      I18N.zh.collapse = '▴ 收起';
+      I18N.en.collapse = '▴ Collapse';
+
+      var fleetLang = 'zh';
+      try { fleetLang = localStorage.getItem('fleetLang') === 'en' ? 'en' : 'zh'; } catch (e) {}
+      window.getFleetLang = function () { return fleetLang; };
+      window.fleetLocale = function () { return fleetLang === 'en' ? 'en-US' : 'zh-CN'; };
+      window.t = function (key, vars) {
+        var s = (I18N[fleetLang] && I18N[fleetLang][key]) || key;
+        if (vars) Object.keys(vars).forEach(function (k) { s = s.split('{' + k + '}').join(String(vars[k])); });
+        return s;
+      };
+
+      var phraseKeys = Object.keys(I18N_EN)
+        .filter(function (k) { return k.length >= 3; })
+        .sort(function (a, b) { return b.length - a.length; });
+      var HAS_ZH = /[\u4e00-\u9fff]/;
+
+      function translateText(str) {
+        if (fleetLang !== 'en' || !str || !HAS_ZH.test(str)) return str;
+        var trimmed = str.trim();
+        if (I18N_EN[trimmed]) return str.replace(trimmed, I18N_EN[trimmed]);
+        var out = str;
+        var replaced = false;
+        for (var i = 0; i < phraseKeys.length; i++) {
+          var k = phraseKeys[i];
+          if (out.indexOf(k) !== -1) { out = out.split(k).join(I18N_EN[k]); replaced = true; }
+        }
+        if (replaced) {
+          out = out.replace(/」吗？/g, '"?').replace(/吗？/g, '?')
+            .replace(/「/g, '"').replace(/」/g, '"')
+            .replace(/（/g, ' (').replace(/）/g, ')')
+            .replace(/：/g, ': ').replace(/，/g, ', ').replace(/。/g, '. ')
+            .replace(/；/g, '; ').replace(/、/g, ', ');
+        }
+        out = out
+          .replace(/(\d+)\s*人/g, '$1 people')
+          .replace(/(\d+)\s*单/g, '$1 orders')
+          .replace(/(\d+)\s*站/g, '$1 stops')
+          .replace(/(\d+)\s*位/g, '$1 people')
+          .replace(/(\d+)\s*条/g, '$1 ')
+          .replace(/(\d+)\s*辆/g, '$1 vehicles')
+          .replace(/(\d+)\s*分钟/g, '$1 min')
+          .replace(/上午/g, 'AM').replace(/下午/g, 'PM')
+          .replace(/周一至周五/g, 'Mon-Fri')
+          .replace(/周一/g, 'Mon').replace(/周二/g, 'Tue').replace(/周三/g, 'Wed')
+          .replace(/周四/g, 'Thu').replace(/周五/g, 'Fri').replace(/周六/g, 'Sat').replace(/周日/g, 'Sun')
+          .replace(/星期一/g, 'Monday').replace(/星期二/g, 'Tuesday').replace(/星期三/g, 'Wednesday')
+          .replace(/星期四/g, 'Thursday').replace(/星期五/g, 'Friday').replace(/星期六/g, 'Saturday').replace(/星期天|星期日/g, 'Sunday');
+        return out;
+      }
+      window.translateUiText = translateText;
+
+      var origText = new WeakMap();
+      var lastSet = new WeakMap();
+      var origAttr = new WeakMap();
+
+      function processTextNode(node) {
+        var cur = node.nodeValue;
+        if (!cur) return;
+        var orig = origText.get(node);
+        if (orig === undefined || (cur !== orig && cur !== lastSet.get(node))) {
+          orig = cur;
+          origText.set(node, orig);
+        }
+        if (!HAS_ZH.test(orig)) return;
+        var next = fleetLang === 'en' ? translateText(orig) : orig;
+        if (next !== cur) { lastSet.set(node, next); node.nodeValue = next; }
+      }
+
+      function processAttrs(el) {
+        ['placeholder', 'title'].forEach(function (attr) {
+          var cur = el.getAttribute && el.getAttribute(attr);
+          if (cur == null) return;
+          var store = origAttr.get(el) || {};
+          if (store[attr] === undefined || (cur !== store[attr] && cur !== store[attr + '__set'])) {
+            store[attr] = cur;
+          }
+          var orig = store[attr];
+          if (HAS_ZH.test(orig)) {
+            var next = fleetLang === 'en' ? translateText(orig) : orig;
+            store[attr + '__set'] = next;
+            if (next !== cur) el.setAttribute(attr, next);
+          }
+          origAttr.set(el, store);
+        });
+      }
+
+      function applyI18n(root) {
+        root = root || document.body;
+        if (!root) return;
+        var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+          acceptNode: function (n) {
+            var p = n.parentElement;
+            if (!p) return NodeFilter.FILTER_REJECT;
+            var tag = p.tagName;
+            if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'TEXTAREA') return NodeFilter.FILTER_REJECT;
+            if (p.closest && p.closest('.lang-toggle')) return NodeFilter.FILTER_REJECT;
+            return NodeFilter.FILTER_ACCEPT;
+          }
+        });
+        var nodes = [];
+        while (walker.nextNode()) nodes.push(walker.currentNode);
+        nodes.forEach(processTextNode);
+        if (root.querySelectorAll) {
+          root.querySelectorAll('[placeholder],[title]').forEach(processAttrs);
+          if (root.getAttribute && (root.hasAttribute('placeholder') || root.hasAttribute('title'))) processAttrs(root);
+        }
+      }
+      window.applyI18n = applyI18n;
+
+      var origTitle = document.title;
+      function applyTitle() {
+        document.title = fleetLang === 'en' ? translateText(origTitle) : origTitle;
+      }
+
+      function refreshToggleButtons() {
+        document.querySelectorAll('.lang-toggle button').forEach(function (b) {
+          b.classList.toggle('on', b.getAttribute('data-lang') === fleetLang);
+        });
+      }
+
+      window.setFleetLang = function (lang) {
+        fleetLang = lang === 'en' ? 'en' : 'zh';
+        try { localStorage.setItem('fleetLang', fleetLang); } catch (e) {}
+        document.documentElement.lang = fleetLang === 'en' ? 'en' : 'zh-CN';
+        refreshToggleButtons();
+        applyTitle();
+        applyI18n(document.body);
+        if (typeof window.renderFleetStatusStrip === 'function') {
+          try { window.renderFleetStatusStrip(); } catch (e) {}
+          applyI18n(document.body);
+        }
+      };
+
+      ['confirm', 'alert'].forEach(function (name) {
+        var orig = window[name];
+        window[name] = function (msg) { return orig.call(window, translateText(String(msg == null ? '' : msg))); };
+      });
+      var origPrompt = window.prompt;
+      window.prompt = function (msg, def) { return origPrompt.call(window, translateText(String(msg == null ? '' : msg)), def); };
+
+      function injectToggle() {
+        if (!document.getElementById('langToggleStyle')) {
+          var st = document.createElement('style');
+          st.id = 'langToggleStyle';
+          st.textContent = '.lang-toggle{display:inline-flex;border:1px solid var(--border,#d1d5db);border-radius:999px;overflow:hidden;flex-shrink:0}'
+            + '.lang-toggle button{border:0;background:var(--surface-muted,#f3f4f6);color:var(--muted,#6b7280);padding:5px 13px;font-size:12.5px;cursor:pointer;font-weight:600}'
+            + '.lang-toggle button.on{background:var(--accent,#2563eb);color:#fff}';
+          document.head.appendChild(st);
+        }
+        document.querySelectorAll('.topbar, .auth-card').forEach(function (bar) {
+          if (bar.querySelector('.lang-toggle')) return;
+          var div = document.createElement('div');
+          div.className = 'lang-toggle';
+          div.innerHTML = '<button type="button" data-lang="zh">中文</button><button type="button" data-lang="en">EN</button>';
+          div.querySelectorAll('button').forEach(function (b) {
+            b.addEventListener('click', function () { window.setFleetLang(b.getAttribute('data-lang')); });
+          });
+          if (bar.classList.contains('auth-card')) {
+            div.style.cssText = 'position:absolute;top:12px;right:12px;';
+            if (getComputedStyle(bar).position === 'static') bar.style.position = 'relative';
+            bar.appendChild(div);
+          } else {
+            bar.appendChild(div);
+          }
+        });
+        refreshToggleButtons();
+      }
+
+      var observer = new MutationObserver(function (mutations) {
+        if (fleetLang !== 'en') return;
+        mutations.forEach(function (m) {
+          if (m.type === 'characterData') processTextNode(m.target);
+          else if (m.type === 'attributes') processAttrs(m.target);
+          else m.addedNodes.forEach(function (n) {
+            if (n.nodeType === 3) processTextNode(n);
+            else if (n.nodeType === 1) applyI18n(n);
+          });
+        });
+      });
+
+      function init() {
+        injectToggle();
+        document.documentElement.lang = fleetLang === 'en' ? 'en' : 'zh-CN';
+        applyTitle();
+        if (fleetLang === 'en') applyI18n(document.body);
+        observer.observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['placeholder', 'title'] });
+      }
+      if (document.body) init();
+      else document.addEventListener('DOMContentLoaded', init);
+    })();
+
+  </script>
+  <script>
     const CFG_MOD = window.FleetDispatchConfig || {};
     const DB_ROOT_PATH = CFG_MOD.DB_ROOT_PATH || 'fleetDispatchV4';
     const DRIVER_AUTH_DOMAIN = CFG_MOD.DRIVER_AUTH_DOMAIN || 'driver.local';
@@ -319,7 +525,7 @@
     function formatDisplayTime(isoStr) {
       if (!isoStr) return '-';
       const d = new Date(isoStr);
-      return Number.isNaN(d.getTime()) ? String(isoStr) : d.toLocaleString('zh-CN');
+      return Number.isNaN(d.getTime()) ? String(isoStr) : d.toLocaleString(fleetLocale());
     }
     function isoToLocalInputValue(isoStr) {
       if (!isoStr) return '';
@@ -556,7 +762,7 @@
 
     async function refreshOrders() {
       await loadData();
-      document.getElementById('metaText').textContent = `最近同步：${new Date(state.updatedAt || Date.now()).toLocaleString('zh-CN')} · ${DB_ROOT_PATH}`;
+      document.getElementById('metaText').textContent = `最近同步：${new Date(state.updatedAt || Date.now()).toLocaleString(fleetLocale())} · ${DB_ROOT_PATH}`;
       renderOrders();
       showToast('已刷新');
     }
@@ -602,7 +808,7 @@
         document.getElementById('authScreen').style.display = 'none';
         document.getElementById('mainShell').style.display = 'block';
         document.getElementById('userBadge').textContent = '管理员：' + user.email;
-        document.getElementById('metaText').textContent = `最近同步：${new Date(state.updatedAt || Date.now()).toLocaleString('zh-CN')} · ${DB_ROOT_PATH}`;
+        document.getElementById('metaText').textContent = `最近同步：${new Date(state.updatedAt || Date.now()).toLocaleString(fleetLocale())} · ${DB_ROOT_PATH}`;
         renderOrders();
 
         if (!isSubscribed) {
@@ -614,7 +820,7 @@
             state.drivers = Array.isArray(raw.drivers) ? raw.drivers : state.drivers;
             state.orders = Array.isArray(raw.orders) ? raw.orders : state.orders;
             state.updatedAt = raw.updatedAt || state.updatedAt;
-            document.getElementById('metaText').textContent = `最近同步：${new Date(state.updatedAt || Date.now()).toLocaleString('zh-CN')} · ${DB_ROOT_PATH}`;
+            document.getElementById('metaText').textContent = `最近同步：${new Date(state.updatedAt || Date.now()).toLocaleString(fleetLocale())} · ${DB_ROOT_PATH}`;
             renderOrders();
           });
         }
